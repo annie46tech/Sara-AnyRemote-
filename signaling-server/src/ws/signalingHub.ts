@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { FastifyInstance, FastifyBaseLogger } from 'fastify';
+import type { FastifyInstance, FastifyBaseLogger, FastifyRequest, FastifyReply } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import type { ServerConfig } from '../config/env.js';
@@ -40,15 +40,15 @@ const EnvelopeSchema = z.object({
     'ice_restart',
     'revoke_peer',
   ]),
-  from: z.string().max(64).optional(),
-  to: z.string().max(64).optional(),
-  sessionId: z.string().max(128).optional(),
-  nonce: z.string().max(128).optional(),
-  signature: z.string().max(256).optional(),
-  sealedPayload: z.string().max(32768).optional(),
-  payload: z.string().max(32768).optional(),
-  iceServers: z.array(z.any()).optional(),
-  timestamp: z.number().int().optional(),
+  from: z.string().max(64).nullish(),
+  to: z.string().max(64).nullish(),
+  sessionId: z.string().max(128).nullish(),
+  nonce: z.string().max(128).nullish(),
+  signature: z.string().max(256).nullish(),
+  sealedPayload: z.string().max(32768).nullish(),
+  payload: z.string().max(32768).nullish(),
+  iceServers: z.array(z.any()).nullish(),
+  timestamp: z.number().int().nullish(),
 });
 
 type ParsedEnvelope = z.infer<typeof EnvelopeSchema>;
@@ -139,10 +139,49 @@ export class SignalingHub {
     return true;
   }
 
+  private isOriginAllowed(originHeader: string | string[] | undefined): boolean {
+    if (!originHeader) {
+      // Non-browser native clients (Windows C# ClientWebSocket, Android dart:io WebSocket) omit Origin.
+      return true;
+    }
+    const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+    if (!origin) return true;
+    const normalized = origin.trim().replace(/\/+$/, '').toLowerCase();
+    for (const allowed of this.config.corsOrigins) {
+      const candidate = allowed.trim().replace(/\/+$/, '').toLowerCase();
+      if (candidate === '*' || candidate === normalized) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   registerRoutes(app: FastifyInstance): void {
-    const handler = (socket: WebSocket) => this.handleConnection(socket);
+    const handler = (socket: WebSocket, req: FastifyRequest) => {
+      if (!this.isOriginAllowed(req.headers.origin)) {
+        this.sendError(socket, 'ORIGIN_FORBIDDEN', 'Origin not allowed.');
+        try {
+          socket.close(4003, 'Origin not allowed');
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      this.handleConnection(socket);
+    };
     const wsRouteOpts = {
       websocket: true as const,
+      preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
+        if (!this.isOriginAllowed(req.headers.origin)) {
+          this.logger.warn({ origin: req.headers.origin }, 'Rejected WebSocket upgrade from disallowed Origin');
+          return reply.code(403).send({
+            error: {
+              code: 'ORIGIN_FORBIDDEN',
+              message: 'WebSocket origin is not allowed.',
+            },
+          });
+        }
+      },
       config: {
         rateLimit: {
           max: Math.max(30, this.config.restRateLimitMax),

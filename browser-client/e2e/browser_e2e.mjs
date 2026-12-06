@@ -117,6 +117,14 @@ async function bundleSimHostScript() {
           } else if (env.type === 'auth_ok') {
             window.__simHost.state = 'online';
             resolveReady(window.__simHost);
+          } else if (env.type === 'pair_request') {
+            ws.send(JSON.stringify({
+              type: 'pair_approved',
+              from: hostId,
+              to: env.from,
+              payload: JSON.stringify({ hostId, hostName }),
+              timestamp: Math.floor(Date.now() / 1000)
+            }));
           } else if (env.type === 'session_offer' && env.sealedPayload) {
             currentSessionId = env.sessionId;
             const ice = env.iceServers || [];
@@ -238,6 +246,20 @@ async function main() {
   const dbPath = path.join(tmpDir, 'e2e.sqlite');
 
   const previewPort = 4176;
+  const simBundle = await bundleSimHostScript();
+  const simServer = http.createServer((req, res) => {
+    if (req.url === '/simhost.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(simBundle);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html><body><h1>SimHost</h1><script src="/simhost.js"></script></body></html>');
+  });
+  await new Promise((resolve) => simServer.listen(0, '127.0.0.1', resolve));
+  const simAddr = simServer.address();
+  const simUrl = `http://127.0.0.1:${simAddr.port}`;
+
   const backendCtx = await buildApp({
     nodeEnv: 'test',
     logLevel: 'silent',
@@ -245,7 +267,7 @@ async function main() {
     host: '127.0.0.1',
     dbPath,
     jwtSecret: 'e2e-test-jwt-secret-key-at-least-32-chars!',
-    corsOrigins: [`http://127.0.0.1:${previewPort}`],
+    corsOrigins: [`http://127.0.0.1:${previewPort}`, simUrl],
     iceMode: 'turn_ephemeral',
     stunUrls: ['stun:127.0.0.1:3478'],
     turnUrls: ['turns:turn.example.com:5349?transport=tcp'],
@@ -282,7 +304,6 @@ async function main() {
 
   try {
     await waitForHttp(clientUrl);
-    const simBundle = await bundleSimHostScript();
 
     browser = await chromium.launch({
       executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -293,8 +314,7 @@ async function main() {
     // 1. Page B: Simulated Windows Host Peer running real Chromium RTCPeerConnection
     const hostCtx = await browser.newContext();
     const hostPage = await hostCtx.newPage();
-    await hostPage.setContent('<html><body><h1>SimHost</h1></body></html>');
-    await hostPage.addScriptTag({ content: simBundle });
+    await hostPage.goto(simUrl, { waitUntil: 'load' });
     const simHostInfo = await hostPage.evaluate((u) => window.__startSimHost(u), wsUrl);
 
     // 2. Page A: Real Browser Client user session
@@ -348,7 +368,7 @@ async function main() {
     await page.getByText('Ed25519 Verified').waitFor({ timeout: 5000 });
     await page.locator('input[type="checkbox"]').first().check();
     await page.getByRole('button', { name: /Approve & Trust Windows Host/i }).click();
-    await page.getByText(/Trusted link activated/i).waitFor({ timeout: 5000 });
+    await page.getByText(/Trusted link activated/i).waitFor({ timeout: 10000 });
     summary.qrPairedWithSas = true;
 
     // Verify TURN shared secret never appears in browser DOM/storage
@@ -423,6 +443,7 @@ async function main() {
   } finally {
     if (browser) await browser.close();
     previewProc.kill();
+    simServer.close();
     await backendCtx.app.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

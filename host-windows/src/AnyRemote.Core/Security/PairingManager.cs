@@ -112,7 +112,10 @@ public sealed class PairingManager
             if (!secretMatches)
                 throw new UnauthorizedAccessException("Invalid pairing secret.");
 
-            string expectedClientId = DeviceIdentity.DeriveDeviceId(request.ClientEd25519PublicKey, "MOB");
+            string expectedPrefix = string.Equals(request.Platform, "web", StringComparison.OrdinalIgnoreCase)
+                ? "WEB"
+                : "MOB";
+            string expectedClientId = DeviceIdentity.DeriveDeviceId(request.ClientEd25519PublicKey, expectedPrefix);
             if (!string.Equals(expectedClientId, request.ClientId, StringComparison.OrdinalIgnoreCase))
                 throw new UnauthorizedAccessException("Client ID does not match public key.");
 

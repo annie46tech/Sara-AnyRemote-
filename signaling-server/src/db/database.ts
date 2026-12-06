@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, backup } from 'node:sqlite';
 
 export type DevicePlatform = 'windows' | 'android' | 'ios' | 'web' | 'mobile';
 export type UserRole = 'user' | 'tester' | 'developer' | 'admin';
@@ -93,6 +93,12 @@ export class DatabaseStore {
         .prepare('INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)')
         .run(file, new Date().toISOString());
     }
+  }
+
+  async backupTo(destinationPath: string): Promise<number> {
+    const resolved = path.resolve(destinationPath);
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+    return await backup(this.db, resolved);
   }
 
   close(): void {

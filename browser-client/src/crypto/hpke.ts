@@ -7,6 +7,7 @@ import { concatBytes, utf8Encode } from './baseCodecs';
 const VERSION_PREFIX = utf8Encode('HPKE-v1');
 const KEM_SUITE_ID = new Uint8Array([0x4b, 0x45, 0x4d, 0x00, 0x20]); // KEM || 0x0020
 const HPKE_SUITE_ID = new Uint8Array([0x48, 0x50, 0x4b, 0x45, 0x00, 0x20, 0x00, 0x01, 0x00, 0x03]);
+export const DEFAULT_HPKE_SIGNALING_INFO = utf8Encode('anyremote-signaling-v1');
 
 function i2osp2(len: number): Uint8Array {
   return new Uint8Array([(len >> 8) & 0xff, len & 0xff]);
@@ -72,7 +73,7 @@ export function sealHpkeBase(
   recipientPublicKey: Uint8Array,
   plaintext: Uint8Array,
   aad: Uint8Array = new Uint8Array(0),
-  info: Uint8Array = new Uint8Array(0)
+  info: Uint8Array = DEFAULT_HPKE_SIGNALING_INFO
 ): Uint8Array {
   if (recipientPublicKey.length !== 32) {
     throw new Error('Recipient X25519 public key must be 32 bytes.');
@@ -93,7 +94,7 @@ export function openHpkeBase(
   recipientPublicKey: Uint8Array,
   envelope: Uint8Array,
   aad: Uint8Array = new Uint8Array(0),
-  info: Uint8Array = new Uint8Array(0)
+  info: Uint8Array = DEFAULT_HPKE_SIGNALING_INFO
 ): Uint8Array {
   if (envelope.length < 32 + 16) {
     throw new Error('Malformed HPKE envelope.');

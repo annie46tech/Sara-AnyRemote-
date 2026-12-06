@@ -783,3 +783,151 @@ export class BrowserRemoteSessionManager {
     }, 1500);
   }
 }
+
+export interface WsPairRequestParams {
+  wsUrl: string;
+  identity: BrowserDeviceIdentity;
+  hostId: string;
+  pairingSecret: string;
+  clientName?: string;
+  timeoutMs?: number;
+}
+
+/**
+ * Sends a cryptographic WebSocket `pair_request` to an online Windows Host so its local DPAPI trust store
+ * authorizes subsequent WebRTC session offers from this browser identity.
+ */
+export function sendWsPairRequest(params: WsPairRequestParams): Promise<'approved' | 'timeout'> {
+  const {
+    wsUrl,
+    identity,
+    hostId,
+    pairingSecret,
+    clientName = 'Sara Web Browser',
+    timeoutMs = 5000,
+  } = params;
+
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    let done = false;
+
+    const timer = window.setTimeout(() => {
+      if (done) return;
+      done = true;
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      resolve('timeout');
+    }, timeoutMs);
+
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      fn();
+    };
+
+    ws.onopen = () => {
+      ws.send(
+        JSON.stringify({
+          type: 'register',
+          from: identity.deviceId,
+          payload: JSON.stringify({
+            deviceId: identity.deviceId,
+            deviceName: clientName,
+            platform: 'web',
+            ed25519Pub: identity.ed25519PubB64Url,
+            x25519Pub: identity.x25519PubB64Url,
+            appVersion: '0.2.0-beta.1',
+          }),
+          timestamp: Math.floor(Date.now() / 1000),
+        })
+      );
+    };
+
+    ws.onmessage = (ev) => {
+      try {
+        const env = JSON.parse(String(ev.data)) as SignalingEnvelopeWire;
+        if (env.type === 'auth_challenge' && env.nonce) {
+          const ts = Math.floor(Date.now() / 1000);
+          const authSig = signUtf8Base64Url(
+            identity,
+            `auth|${identity.deviceId}|${env.nonce}|${ts}`
+          );
+          ws.send(
+            JSON.stringify({
+              type: 'auth_response',
+              from: identity.deviceId,
+              nonce: env.nonce,
+              signature: authSig,
+              timestamp: ts,
+            })
+          );
+          return;
+        }
+
+        if (env.type === 'auth_ok') {
+          const ts = Math.floor(Date.now() / 1000);
+          const pairMsg = `pair-req|${hostId}|${identity.deviceId}|${identity.x25519PubB64Url}|${pairingSecret}|${ts}`;
+          const pairSig = signUtf8Base64Url(identity, pairMsg);
+          ws.send(
+            JSON.stringify({
+              type: 'pair_request',
+              from: identity.deviceId,
+              to: hostId,
+              payload: JSON.stringify({
+                clientName,
+                platform: 'web',
+                ed25519Pub: identity.ed25519PubB64Url,
+                x25519Pub: identity.x25519PubB64Url,
+                pairingSecret,
+                signature: pairSig,
+                timestamp: ts,
+              }),
+              timestamp: ts,
+            })
+          );
+          return;
+        }
+
+        if (env.type === 'pair_approved' && env.from === hostId) {
+          finish(() => resolve('approved'));
+          return;
+        }
+
+        if (env.type === 'pair_rejected' && env.from === hostId) {
+          let reason = 'Pairing declined on Windows Host.';
+          if (env.payload) {
+            try {
+              const p = JSON.parse(env.payload) as { reason?: string };
+              if (p.reason) reason = p.reason;
+            } catch {
+              // ignore
+            }
+          }
+          finish(() => reject(new Error(reason)));
+          return;
+        }
+
+        if (env.type === 'error' && env.payload) {
+          if (env.payload.includes('PEER_OFFLINE') || env.payload.includes('TARGET_UNAVAILABLE')) {
+            finish(() => resolve('timeout'));
+          }
+        }
+      } catch {
+        // ignore transient JSON parse errors
+      }
+    };
+
+    ws.onerror = () => {
+      finish(() => resolve('timeout'));
+    };
+  });
+}

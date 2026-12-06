@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AnyRemote.Core.Diagnostics;
 using AnyRemote.Core.Identity;
 
@@ -21,7 +22,11 @@ public enum SignalingConnectionState
 /// </summary>
 public sealed class SignalingClient : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
     private readonly DeviceIdentity _identity;
     private readonly string _deviceName;
@@ -173,6 +178,13 @@ public sealed class SignalingClient : IAsyncDisposable
             if (env.Type == "auth_ok")
             {
                 SetState(SignalingConnectionState.Connected);
+                continue;
+            }
+
+            if (env.Type == "error")
+            {
+                DiagnosticsLogger.Warning(DiagnosticsCategory.Connection, $"Signaling server error: {env.PlainPayloadJson}");
+                ErrorOccurred?.Invoke(env.PlainPayloadJson ?? "Signaling server error");
                 continue;
             }
 

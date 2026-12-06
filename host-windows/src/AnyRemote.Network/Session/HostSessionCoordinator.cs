@@ -169,6 +169,16 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
                     else
                         _activeSession?.RequestIceRestart();
                     break;
+
+                case "session_terminate":
+                    if (_activeSession is not null &&
+                        string.Equals(_activeSession.SessionId, env.SessionId, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(_activeSession.PeerDeviceId, env.FromDeviceId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        DiagnosticsLogger.Info(DiagnosticsCategory.Connection, $"Peer {env.FromDeviceId} requested session termination for {env.SessionId}.");
+                        await TerminateActiveSessionAsync().ConfigureAwait(false);
+                    }
+                    break;
             }
         }
         catch (Exception ex)

@@ -5,6 +5,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type SaraAppContext } from '../src/app.js';
+import { DatabaseStore } from '../src/db/database.js';
 import { deriveDeviceId, toBase64Url } from '../src/crypto/identity.js';
 
 interface TestDeviceKeys {
@@ -749,5 +750,132 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
 
     cPc.ws.close();
     cMob.ws.close();
+  });
+
+  it('rejects WebSocket upgrades from disallowed browser Origins while allowing configured and native origins', async () => {
+    const { wsUrl } = await startTestServer({
+      corsOrigins: ['https://app.sara.local'],
+    });
+
+    // Disallowed Origin -> rejected before WebSocket session establishes (HTTP 403 or close 4003)
+    const blockedStatus = await new Promise<number>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl, { headers: { Origin: 'https://evil.example' } });
+      ws.on('error', () => {
+        // ignore expected upgrade rejection error
+      });
+      ws.once('unexpected-response', (_req, res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      ws.once('close', (code) => resolve(code));
+      ws.once('open', () => {
+        ws.close();
+        reject(new Error('Expected disallowed Origin to be rejected'));
+      });
+    });
+    expect([403, 4003]).toContain(blockedStatus);
+
+    // Allowed browser Origin -> authenticates cleanly
+    const pc = createTestDevice('PC', 'windows', 'Origin-Host');
+    const allowedConn = await new Promise<{ ws: WebSocket; queue: Array<Record<string, unknown>> }>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl, { headers: { Origin: 'https://app.sara.local/' } });
+      const queue: Array<Record<string, unknown>> = [];
+      ws.on('message', (d) => queue.push(JSON.parse(d.toString('utf8')) as Record<string, unknown>));
+      ws.once('open', () => resolve({ ws, queue }));
+      ws.once('error', reject);
+    });
+    allowedConn.ws.send(
+      JSON.stringify({
+        type: 'register',
+        from: pc.deviceId,
+        payload: JSON.stringify({
+          deviceId: pc.deviceId,
+          deviceName: pc.deviceName,
+          platform: pc.platform,
+          ed25519Pub: pc.ed25519PubB64u,
+          x25519Pub: pc.x25519PubB64u,
+        }),
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const challenge = await waitForMessage(allowedConn.queue, (m) => m.type === 'auth_challenge');
+    expect(challenge.nonce).toBeTruthy();
+    allowedConn.ws.close();
+  });
+
+  it('creates a consistent live SQLite backup and restores users, devices, and trust links without data loss', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sara-backup-'));
+    const liveDbPath = path.join(tmpDir, 'live.sqlite');
+    const backupDbPath = path.join(tmpDir, 'backup.sqlite');
+
+    const { ctx, httpUrl, wsUrl } = await startTestServer({ dbPath: liveDbPath });
+    const reg = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'backup-owner@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Backup Owner',
+      }),
+    });
+    expect(reg.status).toBe(201);
+    const { accessToken, user } = (await reg.json()) as { accessToken: string; user: { id: string } };
+
+    const pc = createTestDevice('PC', 'windows', 'Backup-PC');
+    const web = createTestDevice('MOB', 'android', 'Backup-Client');
+    for (const d of [pc, web]) {
+      const r = await fetch(`${httpUrl}/api/v1/devices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          deviceId: d.deviceId,
+          deviceName: d.deviceName,
+          platform: d.platform,
+          ed25519Pub: d.ed25519PubB64u,
+          x25519Pub: d.x25519PubB64u,
+        }),
+      });
+      expect(r.status).toBe(201);
+    }
+
+    const cPc = await authenticateWsDevice(wsUrl, pc);
+    const cWeb = await authenticateWsDevice(wsUrl, web);
+    ctx.db.grantTrustLink(pc.deviceId, web.deviceId);
+    cPc.ws.close();
+    cWeb.ws.close();
+
+    // Hot SQLite backup while database is open in WAL mode
+    const totalPages = await ctx.db.backupTo(backupDbPath);
+    expect(totalPages).toBeGreaterThan(0);
+    expect(fs.existsSync(backupDbPath)).toBe(true);
+
+    // Mutate live database after backup (revoke device)
+    const rev = await fetch(`${httpUrl}/api/v1/devices/${web.deviceId}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ reason: 'Post-backup revocation' }),
+    });
+    expect(rev.status).toBe(200);
+    expect(ctx.db.findDeviceById(web.deviceId)?.revokedAt).not.toBeNull();
+
+    // Close running server and restore live DB from backup snapshot
+    await cleanups.pop()?.();
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (fs.existsSync(liveDbPath + suffix)) {
+        fs.rmSync(liveDbPath + suffix);
+      }
+    }
+    fs.copyFileSync(backupDbPath, liveDbPath);
+
+    const restoredDb = new DatabaseStore(liveDbPath);
+    try {
+      expect(restoredDb.findUserById(user.id)?.email).toBe('backup-owner@example.com');
+      expect(restoredDb.findDeviceById(pc.deviceId)?.deviceName).toBe('Backup-PC');
+      expect(restoredDb.findDeviceById(web.deviceId)?.revokedAt).toBeNull();
+      expect(restoredDb.hasActiveTrustLink(pc.deviceId, web.deviceId)).toBe(true);
+    } finally {
+      restoredDb.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

@@ -25,6 +25,18 @@ if (args.Contains("--serve-mobile", StringComparer.OrdinalIgnoreCase))
     return await RunMobileInteropHostAsync(runSeconds);
 }
 
+if (args.Contains("--serve-cloud", StringComparer.OrdinalIgnoreCase))
+{
+    int idx = Array.FindIndex(args, a => a.Equals("--serve-cloud", StringComparison.OrdinalIgnoreCase));
+    string wsUrl = (idx >= 0 && idx + 1 < args.Length) ? args[idx + 1] : "ws://127.0.0.1:8787/ws";
+    int runSeconds = 60;
+    if (idx >= 0 && idx + 2 < args.Length && int.TryParse(args[idx + 2], out int parsedSec))
+        runSeconds = Math.Clamp(parsedSec, 10, 600);
+    bool dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);
+
+    return await RunCloudInteropHostAsync(wsUrl, runSeconds, dryRun);
+}
+
 static async Task<int> RunMobileInteropHostAsync(int runSeconds)
 {
     string tempDir = Path.Combine(Path.GetTempPath(), "AnyRemoteMobileVerify_" + Guid.NewGuid().ToString("N"));
@@ -64,6 +76,12 @@ static async Task<int> RunMobileInteropHostAsync(int runSeconds)
                 Console.WriteLine($"[HOST_SESSION] Peer={info.ClientId} Path={info.PathKind} {info.Width}x{info.Height}@{info.Fps}fps {info.BitrateKbps}kbps Auth={info.IsAuthenticated}");
         };
 
+        coordinator.SignalingStateChanged += s =>
+        {
+            Console.WriteLine($"[HOST_SIGNALING_STATE] {s}");
+            Console.Out.Flush();
+        };
+
         coordinator.Start();
         var offer = coordinator.GenerateQrPairingOffer();
         Console.WriteLine($"[HOST_READY] HostId={coordinator.HostDeviceId}");
@@ -75,6 +93,108 @@ static async Task<int> RunMobileInteropHostAsync(int runSeconds)
 
         await Task.Delay(TimeSpan.FromSeconds(runSeconds));
         Console.WriteLine($"[HOST_SUMMARY] TotalRealInputs={spyInjector.EventCount}");
+        return 0;
+    }
+    finally
+    {
+        try { Directory.Delete(tempDir, recursive: true); } catch { }
+    }
+}
+
+static async Task<int> RunCloudInteropHostAsync(string wsUrl, int runSeconds, bool dryRun)
+{
+    string tempDir = Path.Combine(Path.GetTempPath(), "AnyRemoteCloudVerify_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(tempDir);
+    try
+    {
+        var trustStore = new DpapiTrustStore(Path.Combine(tempDir, "trust-store.dat"));
+        var settings = new HostSettings
+        {
+            DeviceName = $"{Environment.MachineName}-Phase6",
+            RemoteAccessEnabled = true,
+            RequireSessionConfirmation = false,
+            AllowClipboardSync = true,
+            MaxResolutionHeight = 1080,
+            TargetFps = 60,
+            MaxBitrateKbps = 8_000,
+            PreferredCodec = PreferredVideoCodec.H264,
+            PreferredEncoderBackend = EncoderVendorPreference.Auto,
+            ConnectivityMode = ConnectivityEnvironment.LocalDev,
+            SignalingServerUrl = wsUrl,
+        };
+
+        using var inputInjector = new Win32InputInjector(dryRun: dryRun);
+        var spyInjector = new LoggingRealInputInjector(inputInjector);
+        await using var coordinator = new HostSessionCoordinator(trustStore, settings, spyInjector);
+
+        var sessionEndedAfterActiveTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool hadActiveSession = false;
+
+        coordinator.PairingApprovalRequested += async pending =>
+        {
+            Console.WriteLine($"[HOST_PAIR_APPROVE] Client={pending.Request.ClientId} ({pending.Request.ClientName}/{pending.Request.Platform}) SAS={pending.ShortAuthString}");
+            Console.Out.Flush();
+            return await Task.FromResult(true);
+        };
+
+        coordinator.ActiveSessionChanged += info =>
+        {
+            if (info is null)
+            {
+                Console.WriteLine($"[HOST_SESSION] Ended ActiveKeys={spyInjector.ActivePressedKeyCount} ActiveButtons={spyInjector.ActiveMouseButtons}");
+                Console.Out.Flush();
+                if (hadActiveSession)
+                    sessionEndedAfterActiveTcs.TrySetResult(true);
+            }
+            else
+            {
+                hadActiveSession = true;
+                Console.WriteLine($"[HOST_SESSION] Peer={info.ClientId} Path={info.PathKind} {info.Width}x{info.Height}@{info.Fps}fps {info.BitrateKbps}kbps Auth={info.IsAuthenticated}");
+                Console.Out.Flush();
+            }
+        };
+
+        coordinator.SignalingStateChanged += s =>
+        {
+            Console.WriteLine($"[HOST_SIGNALING_STATE] {s}");
+            Console.Out.Flush();
+        };
+
+        coordinator.Start();
+        var offer = coordinator.GenerateQrPairingOffer();
+        Console.WriteLine($"[HOST_READY] HostId={coordinator.HostDeviceId}");
+        Console.WriteLine($"[HOST_READY] WsUrl={wsUrl}");
+        Console.WriteLine($"[HOST_READY] DryRun={dryRun}");
+        Console.WriteLine($"[HOST_READY] ManualCode={offer.ManualPairCode}");
+        Console.WriteLine($"[HOST_READY] QrUri={offer.QrUri}");
+        Console.Out.Flush();
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(runSeconds));
+        var stdinTask = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                string? line = await Console.In.ReadLineAsync();
+                if (line is null || line.Trim().Equals("EXIT", StringComparison.OrdinalIgnoreCase))
+                {
+                    cts.Cancel();
+                    break;
+                }
+            }
+        });
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(runSeconds), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Clean exit triggered by E2E harness
+        }
+
+        await coordinator.EmergencyDisconnectAllAsync();
+        Console.WriteLine($"[HOST_SUMMARY] TotalInputs={spyInjector.TotalEventsInjected} ActiveKeys={spyInjector.ActivePressedKeyCount} ActiveButtons={spyInjector.ActiveMouseButtons}");
+        Console.Out.Flush();
         return 0;
     }
     finally

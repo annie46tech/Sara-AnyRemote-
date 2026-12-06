@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { utf8Encode } from '../crypto/baseCodecs';
 import { computeShortAuthString } from '../crypto/identity';
 import { parseAndVerifyPairingUri, type PairingUriData } from '../crypto/pairingUri';
+import { sendWsPairRequest } from '../rtc/remoteSessionManager';
 
 export const PairingPage: React.FC = () => {
   const { accessToken, identity, endpoints } = useAuth();
@@ -75,6 +76,15 @@ export const PairingPage: React.FC = () => {
     if (!parsedQr || !confirmedSas || !accessToken || !identity) return;
     setError(null);
     try {
+      const targetDevice = devices.find((d) => d.deviceId === parsedQr.hostId);
+      if (targetDevice?.online) {
+        await sendWsPairRequest({
+          wsUrl: endpoints.signalingWsUrl,
+          identity,
+          hostId: parsedQr.hostId,
+          pairingSecret: parsedQr.pairingSecretB64Url,
+        });
+      }
       const res = await saraApi.createPairing(endpoints.apiBaseUrl, accessToken, {
         hostDeviceId: parsedQr.hostId,
         clientDeviceId: identity.deviceId,
