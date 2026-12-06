@@ -709,5 +709,8 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
             _pc?.Dispose();
         }
         catch { }
+
+        // Encourage timely Gen2 reclamation of native-backed DXGI/MF/SIPSorcery session buffers across rapid reconnects.
+        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
     }
 }

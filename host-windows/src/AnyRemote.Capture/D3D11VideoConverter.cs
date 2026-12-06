@@ -12,6 +12,7 @@ namespace AnyRemote.Capture;
 public sealed class D3D11VideoConverter : IDisposable
 {
     private readonly ID3D11Device _device;
+    private readonly ID3D11DeviceContext _immediateContext;
     private readonly ID3D11VideoDevice _videoDevice;
     private readonly ID3D11VideoContext _videoContext;
 
@@ -31,8 +32,9 @@ public sealed class D3D11VideoConverter : IDisposable
     public D3D11VideoConverter(ID3D11Device device)
     {
         _device = device;
+        _immediateContext = device.ImmediateContext;
         _videoDevice = device.QueryInterface<ID3D11VideoDevice>();
-        _videoContext = device.ImmediateContext.QueryInterface<ID3D11VideoContext>();
+        _videoContext = _immediateContext.QueryInterface<ID3D11VideoContext>();
     }
 
     public ID3D11Texture2D ConvertBgraToNv12(ID3D11Texture2D bgraSource, int targetWidth, int targetHeight)
@@ -70,7 +72,7 @@ public sealed class D3D11VideoConverter : IDisposable
                 BindFlags = BindFlags.None,
                 CPUAccessFlags = CpuAccessFlags.None
             });
-            _device.ImmediateContext.CopyResource(_bgraStagingInput, bgraSource);
+            _immediateContext.CopyResource(_bgraStagingInput, bgraSource);
             inputView = _videoDevice.CreateVideoProcessorInputView(_bgraStagingInput, _enumerator!, inputViewDesc);
         }
 
@@ -173,5 +175,6 @@ public sealed class D3D11VideoConverter : IDisposable
         ReleasePipelineResources();
         _videoContext.Dispose();
         _videoDevice.Dispose();
+        _immediateContext.Dispose();
     }
 }
