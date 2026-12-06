@@ -150,4 +150,51 @@ export function registerDeviceRoutes(
 
     return reply.send({ ok: true, deviceId, revoked: true });
   });
+
+  app.get('/api/v1/trust-links', { preHandler: requireAuth }, async (request) => {
+    return { trustLinks: db.listTrustLinksForUser(request.authUser!.sub) };
+  });
+
+  app.post('/api/v1/trust-links/revoke', { preHandler: requireAuth }, async (request, reply) => {
+    const body = request.body as { hostDeviceId?: string; clientDeviceId?: string } | undefined;
+    if (!body?.hostDeviceId || !body?.clientDeviceId) {
+      return reply.code(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'hostDeviceId and clientDeviceId are required.' },
+      });
+    }
+    const host = db.findDeviceById(body.hostDeviceId);
+    const client = db.findDeviceById(body.clientDeviceId);
+    const userId = request.authUser!.sub;
+    if (
+      host?.ownerUserId !== userId &&
+      client?.ownerUserId !== userId &&
+      request.authUser!.role !== 'admin'
+    ) {
+      return reply.code(403).send({
+        error: { code: 'FORBIDDEN', message: 'Not authorized to revoke this trust link.' },
+      });
+    }
+
+    db.revokeTrustLinkBetween(body.hostDeviceId, body.clientDeviceId);
+    hub.sendToDevice(body.hostDeviceId, {
+      type: 'revoke_peer',
+      from: body.clientDeviceId,
+      to: body.hostDeviceId,
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+    hub.sendToDevice(body.clientDeviceId, {
+      type: 'revoke_peer',
+      from: body.hostDeviceId,
+      to: body.clientDeviceId,
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+    db.recordAudit({
+      actorType: 'user',
+      actorId: userId,
+      eventType: 'trust_link_revoked',
+      targetId: `${body.hostDeviceId}:${body.clientDeviceId}`,
+      outcome: 'allowed',
+    });
+    return reply.send({ ok: true });
+  });
 }

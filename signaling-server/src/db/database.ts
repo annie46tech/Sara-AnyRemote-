@@ -536,6 +536,35 @@ export class DatabaseStore {
       .run(now, deviceA, deviceB, deviceB, deviceA);
   }
 
+  listTrustLinksForUser(userId: string): Array<{
+    id: string;
+    hostDeviceId: string;
+    clientDeviceId: string;
+    allowClipboard: boolean;
+    requireConfirmation: boolean;
+    approvedAt: string;
+  }> {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT t.id, t.host_device_id AS hostDeviceId, t.client_device_id AS clientDeviceId,
+                t.allow_clipboard AS allowClipboardInt, t.require_confirmation AS requireConfirmationInt,
+                t.approved_at AS approvedAt
+         FROM device_trust_links t
+         JOIN devices d ON (d.device_id = t.host_device_id OR d.device_id = t.client_device_id)
+         WHERE d.owner_user_id = ? AND t.revoked_at IS NULL
+         ORDER BY t.approved_at DESC`
+      )
+      .all(userId)
+      .map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        hostDeviceId: String(r.hostDeviceId),
+        clientDeviceId: String(r.clientDeviceId),
+        allowClipboard: Number(r.allowClipboardInt) === 1,
+        requireConfirmation: Number(r.requireConfirmationInt) === 1,
+        approvedAt: String(r.approvedAt),
+      }));
+  }
+
   hasActiveTrustLink(deviceA: string, deviceB: string): boolean {
     if (this.isDeviceRevoked(deviceA) || this.isDeviceRevoked(deviceB)) {
       return false;

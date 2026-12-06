@@ -10,6 +10,7 @@ import {
   toBase64Url,
   verifyPassword,
 } from '../crypto/identity.js';
+import { createAuthGuard } from '../plugins/authGuard.js';
 
 const RegisterBodySchema = z.object({
   email: z.string().email().max(200),
@@ -155,6 +156,26 @@ export function registerAuthRoutes(
       refreshToken: nextRefresh,
       expiresInSeconds: 900,
     });
+  });
+
+  const requireAuth = createAuthGuard(config);
+
+  app.get('/api/v1/auth/me', { preHandler: requireAuth }, async (request, reply) => {
+    const user = db.findUserById(request.authUser!.sub);
+    if (!user) {
+      return reply.code(401).send({
+        error: { code: 'USER_NOT_FOUND', message: 'User account not found or disabled.' },
+      });
+    }
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        role: user.role,
+      },
+      sessionExpiresAtUnix: request.authUser!.exp,
+    };
   });
 
   app.post('/api/v1/auth/logout', async (request, reply) => {
