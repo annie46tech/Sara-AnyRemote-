@@ -17,6 +17,7 @@ Thumbs.db
 .vs/
 .vscode/
 .idea/
+.vercel/
 *.user
 *.suo
 *.log
