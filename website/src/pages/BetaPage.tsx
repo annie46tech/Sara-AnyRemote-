@@ -43,20 +43,21 @@ export const BetaPage: React.FC = () => {
       <div className="mx-auto max-w-2xl">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
           <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-          <span>Public Beta Program</span>
+          <span>Invite-Only Private Beta</span>
         </div>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
           Register for the AnyRemote Beta Wave
         </h1>
         <p className="mt-3 text-slate-600 dark:text-slate-400">
-          Pre-launch waitlist for signed Windows Host + Android testers and upcoming iOS TestFlight
-          invitations. No fake queues or inflated tester counts.
+          Controlled private-beta waitlist for explicitly invited Windows Host, Android APK, and
+          Chrome/Edge/Firefox Web Console testers. Public registration and open downloads remain
+          disabled; privacy policy &amp; terms drafts remain under pre-GA legal review.
         </p>
 
         <div className="mt-6">
           <StatusBanner
-            title="Beta Registration Endpoint"
-            description="Live database persistence will connect in Phase 4 when the Fastify backend goes online. In Phase 2, submissions are validated locally in Development Mode and never falsify server confirmation."
+            title="Closed Pilot Access Policy (Invite Required)"
+            description="Signaling registration requires a single-use, expiring invite code issued by operators. This portal form validates requests locally until backend waitlist persistence is authorized."
           />
         </div>
 
