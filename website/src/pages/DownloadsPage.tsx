@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
-import { CheckCircle2, Clock, Download, FileCheck2, ShieldAlert, X } from 'lucide-react';
+import { CheckCircle2, Clock, Download, FileCheck2, Globe, ShieldAlert, X } from 'lucide-react';
 import { RELEASE_ARTIFACTS, type ReleaseArtifact } from '../data/releases';
 import { StatusBanner } from '../components/StatusBanner';
+
+const WEB_APP_URL = (import.meta.env.VITE_WEB_APP_URL as string | undefined)?.trim() || '';
 
 export const DownloadsPage: React.FC = () => {
   const [selectedArtifact, setSelectedArtifact] = useState<ReleaseArtifact | null>(null);
@@ -154,6 +156,44 @@ export const DownloadsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Browser Remote Access Entry Point */}
+      <section className="surface-card mt-10">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+              <Globe className="h-4 w-4" aria-hidden="true" />
+              <span>Sara Web Browser Client (Phase 5)</span>
+            </div>
+            <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+              Browser-Based Remote Desktop Console
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Standalone React + WebRTC browser client with Ed25519/HPKE identity, pairing
+              approval, and DataChannel input. Public subdomain hosting (e.g.,{' '}
+              <code className="font-mono">app.&lt;domain&gt;</code> alongside{' '}
+              <code className="font-mono">api</code> and{' '}
+              <code className="font-mono">signal</code>) launches after Phase 6 infrastructure
+              approval.
+            </p>
+          </div>
+          {WEB_APP_URL ? (
+            <a
+              href={WEB_APP_URL}
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500"
+            >
+              <Globe className="h-4 w-4" aria-hidden="true" />
+              <span>Open Sara Web Console</span>
+            </a>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Browser Console — Staging Prep Complete</span>
+            </span>
+          )}
+        </div>
+      </section>
 
       {/* Radix Dialog for SHA-256 + Install Steps */}
       <Dialog.Root

@@ -14,6 +14,8 @@ const PRIMARY_LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
+const WEB_APP_URL = (import.meta.env.VITE_WEB_APP_URL as string | undefined)?.trim() || '';
+
 export const Navbar: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -55,6 +57,23 @@ export const Navbar: React.FC = () => {
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+
+          {WEB_APP_URL ? (
+            <a
+              href={WEB_APP_URL}
+              rel="noopener noreferrer"
+              className="hidden rounded-lg border border-sky-500/40 px-3 py-2 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-500/10 sm:inline-flex dark:text-sky-400"
+            >
+              Web Console
+            </a>
+          ) : (
+            <Link
+              to="/downloads"
+              className="hidden rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Web Console
+            </Link>
+          )}
 
           <Link
             to="/beta"
