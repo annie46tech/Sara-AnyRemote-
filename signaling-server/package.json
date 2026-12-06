@@ -1,6 +1,6 @@
 {
   "name": "sara-signaling-server",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-rc.1",
   "description": "Sara (AnyRemote) WebSocket signaling & coordination backend",
   "private": true,
   "type": "module",

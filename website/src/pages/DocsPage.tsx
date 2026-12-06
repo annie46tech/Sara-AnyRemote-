@@ -5,37 +5,39 @@ import { BookOpen, ChevronDown } from 'lucide-react';
 const DOC_TOPICS = [
   {
     id: 'getting-started',
-    title: '1. Getting Started (Windows Host + Android Client)',
+    title: '1. What Sara Is & Windows / Android Installation',
     paragraphs: [
-      'Start the AnyRemote Windows Host Tray App on your Windows 10/11 PC. When prompted by Windows Defender Firewall on your home/private Wi-Fi network, allow inbound local UDP/TCP traffic so WebRTC and mDNS can respond.',
-      'Open the AnyRemote Android app on the same Wi-Fi network. Either select the automatically discovered host card or tap Pair PC and scan the QR code shown by the Windows tray utility.',
+      'Sara (AnyRemote) lets you securely view and control your Windows 10/11 PC from your Android phone or a supported desktop web browser (Google Chrome, Microsoft Edge, or Mozilla Firefox).',
+      'On Windows, install AnyRemote Host and allow network access on your Private Wi-Fi profile when Windows Defender Firewall prompts. On Android, install the signed APK from a verified source and grant Camera permission only if scanning QR codes.',
     ],
-    code: 'Host Identity & Tray Pairing -> QR Code (Ed25519 + HPKE) -> Connect over LAN WebRTC',
+    code: 'Windows 10/11 Host <-> Ed25519 + HPKE Pairing <-> Android / Chrome / Edge / Firefox',
   },
   {
-    id: 'requirements',
-    title: '2. System Requirements & Hardware Video Encoding',
+    id: 'browser-login',
+    title: '2. Browser Console Access, Account Login & Device Pairing',
     paragraphs: [
-      'Windows Host requires Windows 10 Version 2004 (Build 19041) or Windows 11 (x64) with DirectX 11 display drivers. Hardware H.264 encoding utilizes AMD AMF, NVIDIA NVENC, or Intel Quick Sync via Media Foundation, with a software H.264 fallback.',
-      'Android Client supports Android 7.0 (API 24) and newer with hardware H.264 MediaCodec decode.',
+      'Open the Sara Browser Console in Chrome, Edge, or Firefox, register or sign in with your email and password (10+ characters), and visit Pair Device.',
+      'Paste the Windows Host pairing URI (or scan the tray QR code on Android), verify the Ed25519 host signature, and compare the 6-digit Short Authentication String (SAS) on both screens before approving.',
     ],
-    code: 'Target LAN Video Profile: H.264 Constrained Baseline, 1080p adaptive resolution, ordered binary DataChannel',
+    code: 'Verify Ed25519 Host Signature -> Confirm Matching 6-Digit SAS -> Approve Trust Link',
+  },
+  {
+    id: 'sessions-safety',
+    title: '3. Starting, Ending Safely & Connection Troubleshooting',
+    paragraphs: [
+      'Select your trusted PC from Home/Dashboard and click Connect. Video frames render over encrypted WebRTC DTLS-SRTP (~1-4s initial setup). Always click Disconnect when done; closing or refreshing the browser tab automatically calls ReleaseAllInputs() so no modifier keys remain stuck.',
+      'If your PC is not visible on Wi-Fi: ensure both devices are on the same Private subnet without AP isolation. If a browser shows an RTCPeerConnection unavailable notice (such as Windows Cairo WebKit), switch to Chrome, Edge, or Firefox.',
+    ],
+    code: 'Always Disconnect cleanly | Private Wi-Fi Profile | Chrome / Edge / Firefox WebRTC',
   },
   {
     id: 'checksums',
-    title: '3. Verifying Release Checksums Before Installing',
+    title: '4. Verifying Release Checksums & Security / Privacy Limits',
     paragraphs: [
-      'Always verify the SHA-256 digest shown on the Downloads page before executing an installer package downloaded from the public distribution channel.',
+      'Always verify the SHA-256 digest before installing. Beta Windows RC binaries are currently unsigned (Authenticode: NotSigned) and withheld from public downloads until commercial signing completes.',
+      'Desktop video and mouse/keyboard inputs flow end-to-end inside DTLS-SRTP between paired devices. Beta limits: system audio forwarding is disabled in 0.2.0-rc.1, and physical Android phone Wi-Fi/WAN validation is pending.',
     ],
-    code: 'Get-FileHash .\\AnyRemote-Host-Setup-0.2.0-beta.1.exe -Algorithm SHA256',
-  },
-  {
-    id: 'troubleshooting',
-    title: '4. LAN Discovery & Firewall Troubleshooting',
-    paragraphs: [
-      'If your phone cannot see your PC under Discovered Hosts: (a) ensure both devices share the same private Wi-Fi subnet without AP client isolation enabled, (b) ensure Windows network profile is set to Private rather than Public, and (c) inspect AnyRemote tray diagnostic logs for mDNS or ICE candidate failures.',
-    ],
-    code: 'Checklist: Private Wi-Fi Profile | No AP Isolation | UDP ephemeral ports open on LAN',
+    code: 'Get-FileHash .\\AnyRemote-Host-Setup-0.2.0-rc.1.exe -Algorithm SHA256',
   },
 ];
 
@@ -51,8 +53,8 @@ export const DocsPage: React.FC = () => {
           Setup, Requirements &amp; Troubleshooting Guide
         </h1>
         <p className="mt-3 text-slate-600 dark:text-slate-400">
-          Practical reference for installing, pairing, verifying, and operating AnyRemote in Phase 1
-          LAN Beta.
+          Step-by-step guide for installing, pairing, verifying SAS codes, troubleshooting, and
+          safely disconnecting Sara (AnyRemote) `0.2.0-rc.1`.
         </p>
       </div>
 

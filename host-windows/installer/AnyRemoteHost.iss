@@ -2,7 +2,7 @@
 ; Compiles self-contained win-x64 release binaries produced by Build-Release.ps1.
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0-beta.1"
+  #define AppVersion "0.2.0-rc.1"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\publish\win-x64"

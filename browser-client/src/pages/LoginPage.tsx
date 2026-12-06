@@ -80,7 +80,7 @@ export const LoginPage: React.FC = () => {
           </span>
           <div>
             <h1 className="text-xl font-bold text-white">Sara Web Remote Console</h1>
-            <p className="text-xs text-slate-400">AnyRemote Browser Client (v0.2.0-beta.1)</p>
+            <p className="text-xs text-slate-400">AnyRemote Browser Client (v0.2.0-rc.1)</p>
           </div>
         </div>
 

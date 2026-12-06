@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.2.0-beta.1",
+    [string]$Version = "0.2.0-rc.1",
     [switch]$SkipTests,
     [string]$Configuration = "Release",
     [string]$Runtime = "win-x64"
@@ -104,7 +104,7 @@ $manifest = [ordered]@{
     authenticodeSigned = $authenticodeSigned
     builtAtUtc = (Get-Date).ToUniversalTime().ToString("o")
 }
-$manifestPath = Join-Path $distDir "windows-release-manifest.json"
+$manifestPath = Join-Path $distDir "windows-release-manifest-$Version.json"
 $manifest | ConvertTo-Json -Depth 4 | Set-Content $manifestPath -Encoding UTF8
 
 Write-Host "Built: $installerPath ($size bytes)" -ForegroundColor Green

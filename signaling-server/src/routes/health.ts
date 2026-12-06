@@ -18,7 +18,7 @@ export function registerHealthRoutes(
     status: 'ok',
     service: 'sara-signaling',
     project: 'AnyRemote',
-    version: '0.2.0-beta.1',
+    version: '0.2.0-rc.1',
     apiVersion: 'v1',
     uptimeSeconds: Math.floor(process.uptime()),
     onlineDevices: hub.getOnlineDeviceIds().length,

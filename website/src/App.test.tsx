@@ -99,7 +99,7 @@ describe('AnyRemote Official Website', () => {
     const buttons = screen.getAllByRole('button', { name: /Checksums & Install/i });
     fireEvent.click(buttons[0]);
     expect(
-      screen.getByText(/877addb9911a360db3293e95e9963e851f646bcd53f419011c0479f9199eb936/i)
+      screen.getByText(/604c1cbed59f8a4fde27ca2792ccff69e7bdbd4d7a7a39de3efbe10d5ddb331a/i)
     ).toBeInTheDocument();
   });
 });

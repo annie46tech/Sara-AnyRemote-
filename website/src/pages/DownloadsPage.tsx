@@ -28,7 +28,7 @@ export const DownloadsPage: React.FC = () => {
       <div className="mt-6">
         <StatusBanner
           title="Strict Release Verification Policy"
-          description="Windows Host 0.2.0-beta.1 installer and Android Client 0.2.0-beta.1+2 signed APK have been compiled and locally verified. Public CDN downloads remain in Coming Soon state until commercial Authenticode signing (Windows) and physical-device Wi-Fi sign-off (Android) are completed."
+          description="Windows Host 0.2.0-rc.1 installer and Android Client 0.2.0-rc.1+3 signed APK have been compiled and locally verified. Public CDN downloads remain in Coming Soon state until commercial Authenticode signing (Windows) and physical-device Wi-Fi sign-off (Android) are completed."
         />
       </div>
 
