@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "mouse_abs_center_no_buttons",
+      "type": "MouseAbs",
+      "x": 32768,
+      "y": 32768,
+      "buttonMask": 0,
+      "seq": 1,
+      "hex": "010100000080008001000000"
+    },
+    {
+      "name": "mouse_rel_delta_neg12_pos24",
+      "type": "MouseRel",
+      "dx": -12,
+      "dy": 24,
+      "buttonMask": 1,
+      "seq": 42,
+      "hex": "01020100f4ff18002a000000"
+    },
+    {
+      "name": "mouse_button_right_down_with_coords",
+      "type": "MouseButton",
+      "isDown": true,
+      "hasNormalizedCoords": true,
+      "button": 2,
+      "clickCount": 1,
+      "x": 16384,
+      "y": 49152,
+      "hex": "010303000201004000c0"
+    },
+    {
+      "name": "mouse_wheel_vertical_down",
+      "type": "MouseWheel",
+      "dx": 0,
+      "dy": -120,
+      "hex": "01040000000088ff"
+    },
+    {
+      "name": "key_event_ctrl_c_down",
+      "type": "KeyEvent",
+      "isDown": true,
+      "isExtended": false,
+      "useScanCode": true,
+      "virtualKey": 67,
+      "scanCode": 46,
+      "modifiers": 1,
+      "hex": "0105050043002e000100"
+    },
+    {
+      "name": "unicode_text_hi",
+      "type": "UnicodeText",
+      "text": "Hi!",
+      "hex": "010600000300486921"
+    }
+  ]
+}

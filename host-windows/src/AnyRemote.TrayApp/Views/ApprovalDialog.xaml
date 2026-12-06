@@ -1,0 +1,36 @@
+<Window x:Class="AnyRemote.TrayApp.Views.ApprovalDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AnyRemote Security Approval"
+        Width="400" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        ResizeMode="NoResize"
+        Background="{DynamicResource BgCanvasBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Border Padding="20">
+        <StackPanel>
+            <TextBlock x:Name="TitleLabel" Text="Pair New Mobile Device?" FontSize="18" FontWeight="Bold"/>
+            <TextBlock x:Name="BodyLabel" TextWrapping="Wrap" Margin="0,8,0,12" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="VERIFICATION CODE (COMPARE WITH PHONE)" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="SasLabel" Text="000 000" FontSize="24" FontWeight="Bold" FontFamily="Consolas" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button Content="Deny" Click="DenyClicked" Margin="0,0,6,0" Padding="0,10"
+                        Background="{DynamicResource BgElevatedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                <Button Grid.Column="1" Content="Approve" Click="ApproveClicked" Margin="6,0,0,0" Padding="0,10"
+                        Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

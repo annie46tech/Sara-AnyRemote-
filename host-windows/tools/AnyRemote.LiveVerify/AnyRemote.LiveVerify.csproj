@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>AnyRemote.LiveVerify</RootNamespace>
+    <ApplicationManifest>..\..\src\AnyRemote.TrayApp\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AnyRemote.Core\AnyRemote.Core.csproj" />
+    <ProjectReference Include="..\..\src\AnyRemote.Capture\AnyRemote.Capture.csproj" />
+    <ProjectReference Include="..\..\src\AnyRemote.Encoder\AnyRemote.Encoder.csproj" />
+    <ProjectReference Include="..\..\src\AnyRemote.Input\AnyRemote.Input.csproj" />
+    <ProjectReference Include="..\..\src\AnyRemote.Network\AnyRemote.Network.csproj" />
+  </ItemGroup>
+</Project>

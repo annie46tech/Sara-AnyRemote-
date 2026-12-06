@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AnyRemote.Network</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AnyRemote.Core\AnyRemote.Core.csproj" />
+    <ProjectReference Include="..\AnyRemote.Capture\AnyRemote.Capture.csproj" />
+    <ProjectReference Include="..\AnyRemote.Encoder\AnyRemote.Encoder.csproj" />
+    <ProjectReference Include="..\AnyRemote.Input\AnyRemote.Input.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SIPSorcery" Version="10.*" />
+  </ItemGroup>
+</Project>

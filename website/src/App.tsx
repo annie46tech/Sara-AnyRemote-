@@ -1,0 +1,41 @@
+import React from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
+import { Layout } from './components/Layout';
+import { HomePage } from './pages/HomePage';
+import { FeaturesPage } from './pages/FeaturesPage';
+import { DownloadsPage } from './pages/DownloadsPage';
+import { HowItWorksPage } from './pages/HowItWorksPage';
+import { DocsPage } from './pages/DocsPage';
+import { SecurityPage } from './pages/SecurityPage';
+import { AboutPage } from './pages/AboutPage';
+import { ContactPage } from './pages/ContactPage';
+import { BetaPage } from './pages/BetaPage';
+
+export const AppRoutes: React.FC = () => (
+  <Layout>
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/features" element={<FeaturesPage />} />
+      <Route path="/downloads" element={<DownloadsPage />} />
+      <Route path="/how-it-works" element={<HowItWorksPage />} />
+      <Route path="/docs" element={<DocsPage />} />
+      <Route path="/security" element={<SecurityPage />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/beta" element={<BetaPage />} />
+    </Routes>
+  </Layout>
+);
+
+export const App: React.FC = () => {
+  return (
+    <ThemeProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </ThemeProvider>
+  );
+};
+
+export default App;

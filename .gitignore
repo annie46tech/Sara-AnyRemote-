@@ -1,0 +1,50 @@
+# Secrets & Signing Keys (NEVER commit)
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+key.properties
+local.properties
+.env
+.env.*
+!.env.example
+
+# OS / IDE / Temp Artifacts
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+
+# Compiled Packages & Installers
+*.exe
+*.msi
+*.apk
+*.aab
+
+# .NET Build & Publish Artifacts
+host-windows/**/bin/
+host-windows/**/obj/
+host-windows/publish/
+host-windows/dist/
+
+# Flutter & Android Build Artifacts
+mobile-client/build/
+mobile-client/android/build/
+mobile-client/.dart_tool/
+mobile-client/.flutter-plugins
+mobile-client/.flutter-plugins-dependencies
+mobile-client/android/.gradle/
+mobile-client/**/Flutter/ephemeral/
+
+# Node & Website Artifacts
+website/node_modules/
+website/dist/
+*.tsbuildinfo
+signaling-server/node_modules/
+signaling-server/dist/
