@@ -12,6 +12,7 @@ services:
       PORT: 8787
       LOG_LEVEL: info
       SARA_DB_PATH: /data/sara-signaling.sqlite
+      SARA_REGISTRATION_MODE: ${SARA_REGISTRATION_MODE:-invite_only}
       SARA_JWT_SECRET: ${SARA_JWT_SECRET}
       SARA_CORS_ORIGINS: ${SARA_CORS_ORIGINS}
       SARA_ICE_MODE: ${SARA_ICE_MODE:-turn_ephemeral}
