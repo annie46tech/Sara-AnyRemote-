@@ -34,7 +34,17 @@ if (args.Contains("--serve-cloud", StringComparer.OrdinalIgnoreCase))
         runSeconds = Math.Clamp(parsedSec, 10, 600);
     bool dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);
 
-    return await RunCloudInteropHostAsync(wsUrl, runSeconds, dryRun);
+    int maxHeight = 1080;
+    int mhIdx = Array.FindIndex(args, a => a.Equals("--max-height", StringComparison.OrdinalIgnoreCase));
+    if (mhIdx >= 0 && mhIdx + 1 < args.Length && int.TryParse(args[mhIdx + 1], out int parsedMh))
+        maxHeight = Math.Clamp(parsedMh, 480, 2160);
+
+    int targetFps = 60;
+    int fpsIdx = Array.FindIndex(args, a => a.Equals("--fps", StringComparison.OrdinalIgnoreCase));
+    if (fpsIdx >= 0 && fpsIdx + 1 < args.Length && int.TryParse(args[fpsIdx + 1], out int parsedFps))
+        targetFps = Math.Clamp(parsedFps, 15, 120);
+
+    return await RunCloudInteropHostAsync(wsUrl, runSeconds, dryRun, maxHeight, targetFps);
 }
 
 static async Task<int> RunMobileInteropHostAsync(int runSeconds)
@@ -101,7 +111,7 @@ static async Task<int> RunMobileInteropHostAsync(int runSeconds)
     }
 }
 
-static async Task<int> RunCloudInteropHostAsync(string wsUrl, int runSeconds, bool dryRun)
+static async Task<int> RunCloudInteropHostAsync(string wsUrl, int runSeconds, bool dryRun, int maxHeight, int targetFps)
 {
     string tempDir = Path.Combine(Path.GetTempPath(), "AnyRemoteCloudVerify_" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(tempDir);
@@ -110,12 +120,12 @@ static async Task<int> RunCloudInteropHostAsync(string wsUrl, int runSeconds, bo
         var trustStore = new DpapiTrustStore(Path.Combine(tempDir, "trust-store.dat"));
         var settings = new HostSettings
         {
-            DeviceName = $"{Environment.MachineName}-Phase6",
+            DeviceName = $"{Environment.MachineName}-RC1",
             RemoteAccessEnabled = true,
             RequireSessionConfirmation = false,
             AllowClipboardSync = true,
-            MaxResolutionHeight = 1080,
-            TargetFps = 60,
+            MaxResolutionHeight = maxHeight,
+            TargetFps = targetFps,
             MaxBitrateKbps = 8_000,
             PreferredCodec = PreferredVideoCodec.H264,
             PreferredEncoderBackend = EncoderVendorPreference.Auto,

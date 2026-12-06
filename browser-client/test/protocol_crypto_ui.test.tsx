@@ -257,4 +257,24 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sign In to Sara/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/https:\/\//i);
   });
+
+  it('rejects malformed WireCodec packets and prevents XSS execution in UI error output', () => {
+    expect(() => decodeWireMessage(new Uint8Array([0x01, 0x05]))).toThrow();
+    expect(() => decodeWireMessage(new Uint8Array([0x99, 0x01, 0x00, 0x00]))).toThrow();
+
+    const { container } = render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    fireEvent.change(screen.getByLabelText(/Backend Environment/i), { target: { value: 'production' } });
+    fireEvent.change(screen.getByLabelText(/API Base URL/i), {
+      target: { value: 'http://evil.example/<img src=x onerror="window.__xss=1">' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In to Sara/i }));
+    expect(container.querySelector('img')).toBeNull();
+    expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
+  });
 });

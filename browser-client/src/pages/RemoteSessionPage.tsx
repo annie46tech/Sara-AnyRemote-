@@ -116,8 +116,19 @@ export const RemoteSessionPage: React.FC = () => {
   }, [accessToken, endpoints, hostId, hostInfo, identity]);
 
   useEffect(() => {
-    void startSession();
+    let cancelled = false;
+    void startSession().then(() => {
+      if (cancelled) {
+        void managerRef.current?.disconnect(true);
+      }
+    });
+    const onPageHide = () => {
+      void managerRef.current?.disconnect(true);
+    };
+    window.addEventListener('pagehide', onPageHide);
     return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', onPageHide);
       void managerRef.current?.disconnect(true);
     };
   }, [hostId]);

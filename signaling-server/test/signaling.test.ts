@@ -878,4 +878,96 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('blocks third-party session hijacking, expired pairings, refresh-token replay, and malformed frames', async () => {
+    const { ctx, httpUrl, wsUrl } = await startTestServer();
+    const reg = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'sec-reg@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Sec Tester',
+      }),
+    });
+    expect(reg.status).toBe(201);
+    const { refreshToken } = (await reg.json()) as { refreshToken: string };
+
+    // Refresh token rotation invalidates prior token on replay
+    const rot1 = await fetch(`${httpUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    expect(rot1.status).toBe(200);
+    const replayRot = await fetch(`${httpUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    expect(replayRot.status).toBe(401);
+
+    // Expired pairing cannot grant trust link
+    const pc = createTestDevice('PC', 'windows', 'Sec-Host');
+    const mob = createTestDevice('MOB', 'android', 'Sec-Client');
+    const attacker = createTestDevice('MOB', 'android', 'Sec-Attacker');
+    const cPc = await authenticateWsDevice(wsUrl, pc);
+    const cMob = await authenticateWsDevice(wsUrl, mob);
+    const cAtt = await authenticateWsDevice(wsUrl, attacker);
+
+    const expiredPair = ctx.db.createPairingRequest({
+      hostDeviceId: pc.deviceId,
+      clientDeviceId: mob.deviceId,
+      ttlSeconds: -10,
+    });
+    const decidedExpired = ctx.db.decidePairingById(expiredPair.id, true);
+    expect(decidedExpired?.status).toBe('expired');
+    expect(ctx.db.hasActiveTrustLink(pc.deviceId, mob.deviceId)).toBe(false);
+
+    // Authorized session between pc <-> mob cannot be hijacked/terminated or spoofed by attacker
+    ctx.db.grantTrustLink(pc.deviceId, mob.deviceId);
+    cMob.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob.deviceId,
+        to: pc.deviceId,
+        sessionId: 'sec-sess-1',
+        sealedPayload: 'offer-data',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    await waitForMessage(cPc.queue, (m) => m.sessionId === 'sec-sess-1');
+
+    cAtt.ws.send(
+      JSON.stringify({
+        type: 'session_terminate',
+        from: attacker.deviceId,
+        to: pc.deviceId,
+        sessionId: 'sec-sess-1',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const attErr = await waitForMessage(cAtt.queue, (m) => m.type === 'error');
+    expect(String(attErr.payload)).toContain('UNAUTHORIZED_SESSION');
+
+    // Malformed non-JSON frame returns INVALID_JSON without dropping healthy peer
+    cAtt.ws.send('not-valid-json{{{');
+    const badJsonErr = await waitForMessage(cAtt.queue, (m) => m.type === 'error' && String(m.payload).includes('INVALID_JSON'));
+    expect(String(badJsonErr.payload)).toContain('INVALID_JSON');
+
+    // Sender spoofing rejected
+    cAtt.ws.send(
+      JSON.stringify({
+        type: 'ping',
+        from: mob.deviceId,
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const spoofErr = await waitForMessage(cAtt.queue, (m) => m.type === 'error' && String(m.payload).includes('SENDER_SPOOFING'));
+    expect(String(spoofErr.payload)).toContain('SENDER_SPOOFING');
+
+    cPc.ws.close();
+    cMob.ws.close();
+    cAtt.ws.close();
+  });
 });

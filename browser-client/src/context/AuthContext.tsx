@@ -76,7 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         platform: 'web',
         ed25519Pub: id.ed25519PubB64Url,
         x25519Pub: id.x25519PubB64Url,
-        appVersion: '0.2.0-beta.1',
+        appVersion: '0.2.0-rc.1',
       });
     },
     []
@@ -166,13 +166,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [refreshToken]);
 
-  // Enforce automatic expiration cleanup when JWT TTL elapses
+  // Proactively refresh JWT 30s before expiration (or at 80% TTL for short-lived test tokens)
   useEffect(() => {
     if (!expiresAtMs) return;
-    const msRemaining = Math.max(0, expiresAtMs - Date.now());
+    const ttlMs = Math.max(0, expiresAtMs - Date.now());
+    const refreshDelayMs = ttlMs > 45_000 ? ttlMs - 30_000 : Math.max(500, Math.floor(ttlMs * 0.8));
     const timer = window.setTimeout(() => {
       void refreshSession();
-    }, msRemaining);
+    }, refreshDelayMs);
     return () => window.clearTimeout(timer);
   }, [expiresAtMs, refreshSession]);
 

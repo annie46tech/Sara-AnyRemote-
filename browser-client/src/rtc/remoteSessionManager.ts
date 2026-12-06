@@ -166,6 +166,12 @@ export class BrowserRemoteSessionManager {
     this.callbacks.onPhaseChanged('connecting_signaling', `Connecting to signaling for ${this.host.hostName}...`);
     await this.openAndAuthenticateSignaling(params.signalingWsUrl);
 
+    if (typeof RTCPeerConnection === 'undefined') {
+      throw new Error(
+        'This browser environment does not expose WebRTC (RTCPeerConnection). Use Chrome, Edge, Firefox, or Apple Safari.'
+      );
+    }
+
     this.callbacks.onPhaseChanged('negotiating_webrtc', 'Negotiating WebRTC DTLS-SRTP channels...');
     const rtcIce = buildRtcIceServers(params.iceServers, params.fallbackStunUrls);
     const pc = new RTCPeerConnection({ iceServers: rtcIce });
@@ -252,7 +258,7 @@ export class BrowserRemoteSessionManager {
               platform: 'web',
               ed25519Pub: this.identity.ed25519PubB64Url,
               x25519Pub: this.identity.x25519PubB64Url,
-              appVersion: '0.2.0-beta.1',
+              appVersion: '0.2.0-rc.1',
             }),
             timestamp: Math.floor(Date.now() / 1000),
           })
@@ -845,7 +851,7 @@ export function sendWsPairRequest(params: WsPairRequestParams): Promise<'approve
             platform: 'web',
             ed25519Pub: identity.ed25519PubB64Url,
             x25519Pub: identity.x25519PubB64Url,
-            appVersion: '0.2.0-beta.1',
+            appVersion: '0.2.0-rc.1',
           }),
           timestamp: Math.floor(Date.now() / 1000),
         })
