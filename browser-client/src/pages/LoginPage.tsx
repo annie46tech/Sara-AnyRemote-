@@ -13,6 +13,7 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [envChoice, setEnvChoice] = useState<BrowserEnvironment>(endpoints.environment);
   const [apiUrl, setApiUrl] = useState(endpoints.apiBaseUrl);
   const [wsUrl, setWsUrl] = useState(endpoints.signalingWsUrl);
@@ -54,7 +55,7 @@ export const LoginPage: React.FC = () => {
     if (!applyEndpoints()) return;
     setBusy(true);
     try {
-      await registerAccount(email, password, displayName);
+      await registerAccount(email, password, displayName, inviteCode);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to register account.');
@@ -128,6 +129,19 @@ export const LoginPage: React.FC = () => {
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                 />
               </div>
+              <div>
+                <label htmlFor="reg-invite" className="block text-xs font-medium text-slate-300">
+                  Beta Invite Code (required for private beta)
+                </label>
+                <input
+                  id="reg-invite"
+                  type="text"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="sara-beta-..."
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
+                />
+              </div>
               <button
                 type="submit"
                 disabled={busy}
@@ -179,6 +193,19 @@ export const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-invite" className="block text-xs font-medium text-slate-300">
+                  Beta Invite Code (required for private beta)
+                </label>
+                <input
+                  id="reg-invite"
+                  type="text"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="sara-beta-..."
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
                 />
               </div>
               <button

@@ -7,6 +7,7 @@ const EnvSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   SARA_DB_PATH: z.string().min(1).default('./data/sara-signaling.sqlite'),
+  SARA_REGISTRATION_MODE: z.enum(['invite_only', 'open']).default('invite_only'),
   SARA_JWT_SECRET: z.string().optional(),
   SARA_CORS_ORIGINS: z.string().default('http://localhost:5173'),
   SARA_WS_AUTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(10000),
@@ -29,6 +30,7 @@ export interface ServerConfig {
   host: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   dbPath: string;
+  registrationMode: 'invite_only' | 'open';
   jwtSecret: string;
   corsOrigins: string[];
   wsAuthTimeoutMs: number;
@@ -82,6 +84,7 @@ export function loadConfig(overrides: PartialConfigOverrides = {}): ServerConfig
     host: overrides.host ?? parsed.HOST,
     logLevel: overrides.logLevel ?? parsed.LOG_LEVEL,
     dbPath: overrides.dbPath ?? parsed.SARA_DB_PATH,
+    registrationMode: overrides.registrationMode ?? parsed.SARA_REGISTRATION_MODE,
     jwtSecret,
     corsOrigins: overrides.corsOrigins ?? splitCsv(parsed.SARA_CORS_ORIGINS),
     wsAuthTimeoutMs: overrides.wsAuthTimeoutMs ?? parsed.SARA_WS_AUTH_TIMEOUT_MS,

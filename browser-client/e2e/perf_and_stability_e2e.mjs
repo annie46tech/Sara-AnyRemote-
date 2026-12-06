@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { execSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -107,6 +108,14 @@ async function benchmarkProfile(opts) {
     page.on('pageerror', (e) => profileResult.pageErrors.push(e.message));
 
     const email = `perf-${maxHeight}p-${Date.now()}@example.com`;
+    const inviteCode = `sara-beta-perf-${maxHeight}-${Date.now()}`;
+    backendCtx.db.createBetaInvite({
+      codeHash: crypto.createHash('sha256').update(inviteCode).digest('hex'),
+      invitedEmail: email,
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
     await page.goto(`${clientUrl}/login`, { waitUntil: 'networkidle' });
     await page.locator('summary').click();
     await page.getByLabel('API Base URL').fill(apiUrl);
@@ -115,6 +124,7 @@ async function benchmarkProfile(opts) {
     await page.getByLabel('Display Name').fill('Perf Benchmark');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password (10+ characters)').fill('PerfStrongPass123!');
+    await page.locator('#reg-invite').fill(inviteCode);
     await page.getByRole('button', { name: /Register Account/i }).click();
     await page.waitForURL('**/dashboard');
 

@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ServerConfig } from '../config/env.js';
-import type { DatabaseStore } from '../db/database.js';
+import type { DatabaseStore, UserRole } from '../db/database.js';
+import type { ServerMetrics } from '../monitoring/metrics.js';
 import {
   hashPassword,
   sha256Hex,
@@ -16,6 +17,7 @@ const RegisterBodySchema = z.object({
   email: z.string().email().max(200),
   password: z.string().min(10).max(128),
   displayName: z.string().min(2).max(80),
+  inviteCode: z.string().min(8).max(128).optional(),
 });
 
 const LoginBodySchema = z.object({
@@ -30,7 +32,8 @@ const RefreshBodySchema = z.object({
 export function registerAuthRoutes(
   app: FastifyInstance,
   config: ServerConfig,
-  db: DatabaseStore
+  db: DatabaseStore,
+  metrics?: ServerMetrics
 ): void {
   app.post('/api/v1/auth/register', async (request, reply) => {
     const parsed = RegisterBodySchema.safeParse(request.body);
@@ -38,6 +41,45 @@ export function registerAuthRoutes(
       return reply.code(400).send({
         error: { code: 'VALIDATION_ERROR', message: 'Invalid registration fields.' },
       });
+    }
+
+    let grantedRole: UserRole = 'user';
+    if (config.registrationMode === 'invite_only') {
+      const rawInvite = parsed.data.inviteCode?.trim();
+      if (!rawInvite) {
+        if (metrics) metrics.inviteRejectionsTotal++;
+        db.recordAudit({
+          actorType: 'user',
+          actorId: 'anonymous',
+          eventType: 'invite_missing',
+          outcome: 'denied',
+        });
+        return reply.code(403).send({
+          error: {
+            code: 'INVITE_REQUIRED',
+            message: 'Private beta registration requires a valid invitation code.',
+          },
+        });
+      }
+
+      const consumed = db.consumeBetaInvite(sha256Hex(rawInvite), parsed.data.email);
+      if (!consumed.ok) {
+        if (metrics) metrics.inviteRejectionsTotal++;
+        db.recordAudit({
+          actorType: 'user',
+          actorId: 'anonymous',
+          eventType: 'invite_rejected',
+          outcome: 'denied',
+          metadata: { reason: consumed.reason },
+        });
+        return reply.code(403).send({
+          error: {
+            code: 'INVITE_INVALID',
+            message: 'Invitation code is invalid, expired, revoked, or does not match this account.',
+          },
+        });
+      }
+      grantedRole = consumed.roleGrant;
     }
 
     const existing = db.findUserByEmail(parsed.data.email);
@@ -51,6 +93,7 @@ export function registerAuthRoutes(
       email: parsed.data.email,
       passwordHash: hashPassword(parsed.data.password),
       displayName: parsed.data.displayName,
+      role: grantedRole,
     });
 
     const accessToken = signJwt({ sub: user.id, role: user.role }, config.jwtSecret, 900);
@@ -88,6 +131,7 @@ export function registerAuthRoutes(
 
     const user = db.findUserByEmail(parsed.data.email);
     if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+      if (metrics) metrics.authFailuresTotal++;
       db.recordAudit({
         actorType: 'user',
         actorId: parsed.data.email.toLowerCase(),

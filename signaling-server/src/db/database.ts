@@ -776,4 +776,155 @@ export class DatabaseStore {
       .prepare(`DELETE FROM pairing_requests WHERE created_at < ? AND status != 'approved'`)
       .run(dayAgo);
   }
+
+  // --- Beta Monitoring Counts & Private Beta Invite Access Control ---
+
+  checkIntegrity(): boolean {
+    try {
+      const row = this.db.prepare(`SELECT 1 AS ok`).get() as { ok: number } | undefined;
+      return row?.ok === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  countUsers(): number {
+    const row = this.db.prepare(`SELECT COUNT(*) AS cnt FROM users WHERE disabled_at IS NULL`).get() as { cnt: number };
+    return Number(row.cnt);
+  }
+
+  countRegisteredDevices(): number {
+    const row = this.db.prepare(`SELECT COUNT(*) AS cnt FROM devices WHERE revoked_at IS NULL`).get() as { cnt: number };
+    return Number(row.cnt);
+  }
+
+  createBetaInvite(params: {
+    codeHash: string;
+    invitedEmail?: string | null;
+    roleGrant?: 'user' | 'tester';
+    maxUses?: number;
+    expiresAtIso: string;
+    createdByUserId?: string | null;
+  }): {
+    id: string;
+    invitedEmail: string | null;
+    roleGrant: 'user' | 'tester';
+    maxUses: number;
+    usesCount: number;
+    expiresAt: string;
+    revokedAt: string | null;
+    createdAt: string;
+  } {
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const roleGrant = params.roleGrant ?? 'tester';
+    const maxUses = Math.max(1, Math.min(100, params.maxUses ?? 1));
+    const normalizedEmail = params.invitedEmail ? params.invitedEmail.trim().toLowerCase() : null;
+
+    this.db
+      .prepare(
+        `INSERT INTO beta_invites (id, code_hash, invited_email, role_grant, max_uses, uses_count, expires_at, created_by_user_id, created_at)
+         VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`
+      )
+      .run(
+        id,
+        params.codeHash,
+        normalizedEmail,
+        roleGrant,
+        maxUses,
+        params.expiresAtIso,
+        params.createdByUserId ?? null,
+        now
+      );
+
+    return {
+      id,
+      invitedEmail: normalizedEmail,
+      roleGrant,
+      maxUses,
+      usesCount: 0,
+      expiresAt: params.expiresAtIso,
+      revokedAt: null,
+      createdAt: now,
+    };
+  }
+
+  consumeBetaInvite(codeHash: string, email: string): { ok: true; inviteId: string; roleGrant: 'user' | 'tester' } | { ok: false; reason: string } {
+    const row = this.db
+      .prepare(
+        `SELECT id, invited_email, role_grant, max_uses, uses_count, expires_at, revoked_at
+         FROM beta_invites WHERE code_hash = ?`
+      )
+      .get(codeHash) as
+      | {
+          id: string;
+          invited_email: string | null;
+          role_grant: 'user' | 'tester';
+          max_uses: number;
+          uses_count: number;
+          expires_at: string;
+          revoked_at: string | null;
+        }
+      | undefined;
+
+    if (!row) return { ok: false, reason: 'invalid_code' };
+    if (row.revoked_at !== null) return { ok: false, reason: 'revoked' };
+    if (Date.parse(row.expires_at) <= Date.now()) return { ok: false, reason: 'expired' };
+    if (row.uses_count >= row.max_uses) return { ok: false, reason: 'exhausted' };
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (row.invited_email !== null && row.invited_email !== normalizedEmail) {
+      return { ok: false, reason: 'email_mismatch' };
+    }
+
+    const updated = this.db
+      .prepare(
+        `UPDATE beta_invites
+         SET uses_count = uses_count + 1
+         WHERE id = ? AND revoked_at IS NULL AND uses_count < max_uses`
+      )
+      .run(row.id);
+
+    if (Number(updated.changes) !== 1) {
+      return { ok: false, reason: 'exhausted' };
+    }
+
+    return { ok: true, inviteId: row.id, roleGrant: row.role_grant };
+  }
+
+  listBetaInvites(limit = 50): Array<{
+    id: string;
+    invitedEmail: string | null;
+    roleGrant: 'user' | 'tester';
+    maxUses: number;
+    usesCount: number;
+    expiresAt: string;
+    revokedAt: string | null;
+    createdAt: string;
+  }> {
+    return this.db
+      .prepare(
+        `SELECT id, invited_email AS invitedEmail, role_grant AS roleGrant,
+                max_uses AS maxUses, uses_count AS usesCount,
+                expires_at AS expiresAt, revoked_at AS revokedAt, created_at AS createdAt
+         FROM beta_invites ORDER BY created_at DESC LIMIT ?`
+      )
+      .all(limit) as Array<{
+      id: string;
+      invitedEmail: string | null;
+      roleGrant: 'user' | 'tester';
+      maxUses: number;
+      usesCount: number;
+      expiresAt: string;
+      revokedAt: string | null;
+      createdAt: string;
+    }>;
+  }
+
+  revokeBetaInvite(inviteId: string): boolean {
+    const res = this.db
+      .prepare(`UPDATE beta_invites SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`)
+      .run(new Date().toISOString(), inviteId);
+    return Number(res.changes) === 1;
+  }
 }

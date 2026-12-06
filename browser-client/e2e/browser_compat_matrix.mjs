@@ -1,5 +1,6 @@
 import { chromium, firefox, webkit } from 'playwright';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -144,6 +145,14 @@ async function runBrowserTarget(target, backendCtx, apiUrl, wsUrl, clientUrl) {
     result.userAgent = await page.evaluate(() => navigator.userAgent);
 
     const email = `compat-${target.id}-${Date.now()}@example.com`;
+    const inviteCode = `sara-beta-${target.id}-${Date.now()}`;
+    backendCtx.db.createBetaInvite({
+      codeHash: crypto.createHash('sha256').update(inviteCode).digest('hex'),
+      invitedEmail: email,
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
     await page.goto(`${clientUrl}/login`, { waitUntil: 'networkidle' });
     await page.locator('summary').click();
     await page.getByLabel('API Base URL').fill(apiUrl);
@@ -152,6 +161,7 @@ async function runBrowserTarget(target, backendCtx, apiUrl, wsUrl, clientUrl) {
     await page.getByLabel('Display Name').fill(`Compat ${target.id}`);
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password (10+ characters)').fill('CompatStrongPass123!');
+    await page.locator('#reg-invite').fill(inviteCode);
     await page.getByRole('button', { name: /Register Account/i }).click();
     await page.waitForURL('**/dashboard', { timeout: 10000 });
     result.loginAndAuth = (await page.evaluate(() => window.localStorage.length)) === 0;

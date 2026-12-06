@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -152,6 +153,14 @@ async function main() {
     });
     page.on('pageerror', (e) => summary.pageErrors.push(e.message));
 
+    const realInvite = `sara-beta-real-${Date.now()}`;
+    backendCtx.db.createBetaInvite({
+      codeHash: crypto.createHash('sha256').update(realInvite).digest('hex'),
+      invitedEmail: 'phase6-real@example.com',
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
     await page.goto(`${clientUrl}/login`, { waitUntil: 'networkidle' });
     await page.locator('summary').click();
     await page.getByLabel('API Base URL').fill(apiUrl);
@@ -160,6 +169,7 @@ async function main() {
     await page.getByLabel('Display Name').fill('Phase6 Auditor');
     await page.getByLabel('Email').fill('phase6-real@example.com');
     await page.getByLabel('Password (10+ characters)').fill('Phase6StrongPass!');
+    await page.locator('#reg-invite').fill(realInvite);
     await page.getByRole('button', { name: /Register Account/i }).click();
     await page.waitForURL('**/dashboard');
 

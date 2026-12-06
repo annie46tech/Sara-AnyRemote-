@@ -10,6 +10,7 @@ import { ServerMetrics } from './monitoring/metrics.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerInviteRoutes } from './routes/invites.js';
 import { registerSessionRoutes } from './routes/sessions.js';
 import { SignalingHub } from './ws/signalingHub.js';
 
@@ -79,7 +80,8 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
   });
 
   registerHealthRoutes(app, config, db, hub, metrics);
-  registerAuthRoutes(app, config, db);
+  registerAuthRoutes(app, config, db, metrics);
+  registerInviteRoutes(app, config, db);
   registerDeviceRoutes(app, config, db, hub);
   registerSessionRoutes(app, config, db, hub, iceProvider, metrics);
   hub.registerRoutes(app);

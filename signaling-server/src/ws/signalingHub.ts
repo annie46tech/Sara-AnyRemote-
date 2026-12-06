@@ -615,6 +615,9 @@ export class SignalingHub {
       return;
     }
     const approved = env.type === 'pair_approved';
+    if (!approved && this.metrics) {
+      this.metrics.pairingFailuresTotal++;
+    }
     this.db.decidePendingPairings(senderId, env.to, approved);
     this.db.recordAudit({
       actorType: 'device',
@@ -671,6 +674,7 @@ export class SignalingHub {
     });
 
     if (!delivered) {
+      if (this.metrics) this.metrics.webrtcFailuresTotal++;
       this.db.updateSessionState(env.sessionId, 'terminated', 'host_offline');
       this.sendError(conn.socket, 'PEER_OFFLINE', `Host ${env.to} is not currently online.`);
       return;
@@ -700,6 +704,7 @@ export class SignalingHub {
     if (env.type === 'session_answer') {
       this.db.updateSessionState(env.sessionId, 'active');
     } else if (env.type === 'session_rejected') {
+      if (this.metrics) this.metrics.webrtcFailuresTotal++;
       this.db.updateSessionState(env.sessionId, 'rejected', 'rejected_by_peer');
     } else if (env.type === 'session_terminate') {
       this.db.updateSessionState(env.sessionId, 'terminated', 'terminated_by_peer');

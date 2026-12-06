@@ -38,7 +38,12 @@ interface AuthContextValue {
   setEndpoints: (next: EndpointConfig) => string | null;
   updateSettings: (patch: Partial<BrowserSettings>) => void;
   login: (email: string, password: string) => Promise<void>;
-  registerAccount: (email: string, password: string, displayName: string) => Promise<void>;
+  registerAccount: (
+    email: string,
+    password: string,
+    displayName: string,
+    inviteCode?: string
+  ) => Promise<void>;
   refreshSession: () => Promise<boolean>;
   logout: () => Promise<void>;
   resetBrowserIdentity: () => Promise<void>;
@@ -120,12 +125,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const registerAccount = useCallback(
-    async (email: string, password: string, displayName: string) => {
+    async (email: string, password: string, displayName: string, inviteCode?: string) => {
       setAuthError(null);
       const res = await saraApi.register(endpointsRef.current.apiBaseUrl, {
         email,
         password,
         displayName,
+        ...(inviteCode?.trim() ? { inviteCode: inviteCode.trim() } : {}),
       });
       await applySession(res);
     },

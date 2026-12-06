@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { build as esbuild } from 'esbuild';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -329,7 +330,15 @@ async function main() {
     await page.goto(`${clientUrl}/dashboard`, { waitUntil: 'networkidle' });
     summary.unauthorizedRedirected = page.url().includes('/login');
 
-    // Configure local backend endpoints in Login UI & register
+    // Configure local backend endpoints in Login UI & register with single-use beta invite
+    const inviteCode = `sara-beta-e2e-${Date.now()}`;
+    backendCtx.db.createBetaInvite({
+      codeHash: crypto.createHash('sha256').update(inviteCode).digest('hex'),
+      invitedEmail: 'browser@example.com',
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
     await page.locator('summary').click();
     await page.getByLabel('API Base URL').fill(apiUrl);
     await page.getByLabel('WebSocket Signaling URL').fill(wsUrl);
@@ -337,6 +346,7 @@ async function main() {
     await page.getByLabel('Display Name').fill('Browser User');
     await page.getByLabel('Email').fill('browser@example.com');
     await page.getByLabel('Password (10+ characters)').fill('BrowserPass123!');
+    await page.locator('#reg-invite').fill(inviteCode);
     await page.getByRole('button', { name: /Register Account/i }).click();
     await page.waitForURL('**/dashboard');
 

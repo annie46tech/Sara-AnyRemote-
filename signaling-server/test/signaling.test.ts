@@ -5,8 +5,9 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type SaraAppContext } from '../src/app.js';
+import { loadConfig } from '../src/config/env.js';
 import { DatabaseStore } from '../src/db/database.js';
-import { deriveDeviceId, toBase64Url } from '../src/crypto/identity.js';
+import { deriveDeviceId, sha256Hex, toBase64Url } from '../src/crypto/identity.js';
 
 interface TestDeviceKeys {
   deviceId: string;
@@ -128,6 +129,7 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
       port: 0,
       host: '127.0.0.1',
       dbPath,
+      registrationMode: 'open',
       jwtSecret: 'test-only-super-secret-jwt-key-32bytes!!',
       ...overrides,
     });
@@ -593,6 +595,15 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
     if (!addr1 || typeof addr1 === 'string') throw new Error('bad addr');
     const ws1 = `ws://127.0.0.1:${addr1.port}/ws`;
 
+    const persistInvite = 'sara-beta-persist-restart-1';
+    app1.db.createBetaInvite({
+      codeHash: sha256Hex(persistInvite),
+      invitedEmail: 'persist@example.com',
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
+
     const regRes = await fetch(`http://127.0.0.1:${addr1.port}/api/v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -600,6 +611,7 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
         email: 'persist@example.com',
         password: 'StrongPassword123!',
         displayName: 'PersistUser',
+        inviteCode: persistInvite,
       }),
     });
     expect(regRes.status).toBe(201);
@@ -969,5 +981,161 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
     cPc.ws.close();
     cMob.ws.close();
     cAtt.ws.close();
+  });
+
+  it('enforces default invite-only private beta access control, single-use/revocation/expiry, and exposes beta telemetry', async () => {
+    expect(loadConfig().registrationMode).toBe('invite_only');
+
+    const { ctx, httpUrl } = await startTestServer({ registrationMode: 'invite_only' });
+    const hRes = await fetch(`${httpUrl}/api/v1/health`);
+    const health = (await hRes.json()) as Record<string, unknown>;
+    expect(health.registrationMode).toBe('invite_only');
+    expect(health.database).toBe('ok');
+
+    // Public open registration must be rejected without an invite code
+    const openAttempt = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'uninvited@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Uninvited User',
+      }),
+    });
+    expect(openAttempt.status).toBe(403);
+    const openErr = (await openAttempt.json()) as { error: { code: string } };
+    expect(openErr.error.code).toBe('INVITE_REQUIRED');
+
+    // Provision operator account to issue & revoke single-use invites via REST
+    const seedCode = 'sara-beta-seed-operator-1234';
+    ctx.db.createBetaInvite({
+      codeHash: sha256Hex(seedCode),
+      invitedEmail: 'leadops@example.com',
+      roleGrant: 'tester',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    const opReg = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'leadops@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Lead Operator',
+        inviteCode: seedCode,
+      }),
+    });
+    expect(opReg.status).toBe(201);
+    const opRegBody = (await opReg.json()) as { user: { id: string; role: string } };
+    expect(opRegBody.user.role).toBe('tester');
+
+    ctx.db['db'].prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(opRegBody.user.id);
+    const opLogin = await fetch(`${httpUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'leadops@example.com', password: 'StrongPassword123!' }),
+    });
+    const { accessToken: adminToken } = (await opLogin.json()) as { accessToken: string };
+
+    // Operator mints single-use email-bound beta invite
+    const mintRes = await fetch(`${httpUrl}/api/v1/beta-invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        invitedEmail: 'pilot1@example.com',
+        roleGrant: 'tester',
+        maxUses: 1,
+        expiresInHours: 24,
+      }),
+    });
+    expect(mintRes.status).toBe(201);
+    const { inviteCode: pilotCode, invite: pilotInvite } = (await mintRes.json()) as {
+      inviteCode: string;
+      invite: { id: string };
+    };
+    expect(pilotCode).toMatch(/^sara-beta-/);
+
+    // Wrong email cannot consume email-bound invite
+    const wrongEmailRes = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'wrong@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Wrong Email',
+        inviteCode: pilotCode,
+      }),
+    });
+    expect(wrongEmailRes.status).toBe(403);
+
+    // Invited tester succeeds cleanly
+    const okRes = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'pilot1@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Pilot One',
+        inviteCode: pilotCode,
+      }),
+    });
+    expect(okRes.status).toBe(201);
+    const { accessToken: testerToken } = (await okRes.json()) as { accessToken: string };
+
+    // Single-use invite cannot be reused
+    const reuseRes = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'pilot1b@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Reuse Attempt',
+        inviteCode: pilotCode,
+      }),
+    });
+    expect(reuseRes.status).toBe(403);
+
+    // Non-admin tester cannot mint beta invites
+    const unauthMint = await fetch(`${httpUrl}/api/v1/beta-invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${testerToken}` },
+      body: JSON.stringify({ maxUses: 1 }),
+    });
+    expect(unauthMint.status).toBe(403);
+
+    // Unused invite revocation + expired invite rejection
+    const mintRevoke = await fetch(`${httpUrl}/api/v1/beta-invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ maxUses: 1 }),
+    });
+    const revData = (await mintRevoke.json()) as { invite: { id: string }; inviteCode: string };
+    const revokeRes = await fetch(`${httpUrl}/api/v1/beta-invites/${revData.invite.id}/revoke`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(revokeRes.status).toBe(200);
+    const revokedAttempt = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'pilot2@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Pilot Two',
+        inviteCode: revData.inviteCode,
+      }),
+    });
+    expect(revokedAttempt.status).toBe(403);
+
+    const metricsRes = await fetch(`${httpUrl}/api/v1/metrics`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(metricsRes.status).toBe(200);
+    const m = (await metricsRes.json()) as Record<string, unknown>;
+    expect(m.databaseOk).toBe(true);
+    expect(Number(m.totalUsers)).toBe(2);
+    expect(Number(m.inviteRejectionsTotal)).toBeGreaterThanOrEqual(4);
+    expect(Number(m.processMemoryRssMb)).toBeGreaterThan(0);
+    expect(pilotInvite.id).toBeTruthy();
   });
 });

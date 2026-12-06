@@ -124,7 +124,10 @@ async function requestJson<T>(
 }
 
 export const saraApi = {
-  register(baseUrl: string, payload: { email: string; password: string; displayName: string }) {
+  register(
+    baseUrl: string,
+    payload: { email: string; password: string; displayName: string; inviteCode?: string }
+  ) {
     return requestJson<AuthResponse>(baseUrl, '/api/v1/auth/register', {
       method: 'POST',
       body: payload,

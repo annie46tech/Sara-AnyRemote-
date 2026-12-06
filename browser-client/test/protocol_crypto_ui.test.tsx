@@ -277,4 +277,18 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     expect(container.querySelector('img')).toBeNull();
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
   });
+
+  it('renders Beta Invite Code input on Create Account tab for private-beta access control', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    const regTab = screen.getByRole('tab', { name: /Create Account/i });
+    fireEvent.mouseDown(regTab);
+    fireEvent.click(regTab);
+    expect(screen.getByLabelText(/Beta Invite Code/i)).toBeInTheDocument();
+  });
 });
