@@ -81,6 +81,72 @@ class LanSignalingClient {
     return _challengeCompleter!.future.timeout(timeout);
   }
 
+  /// Connects and authenticates with a Sara (AnyRemote) cloud signaling server
+  /// (`register` -> `auth_challenge` -> `auth_response` -> `auth_ok`) while pinning target host keys.
+  Future<LanHostChallenge> connectCloudAndAuthenticate({
+    required String wsUrl,
+    required String targetHostId,
+    required String targetHostName,
+    required Uint8List targetHostEd25519Pub,
+    required Uint8List targetHostX25519Pub,
+    String clientName = 'Android Device',
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    await close();
+
+    _challengeCompleter = Completer<LanHostChallenge>();
+    _authOkCompleter = Completer<bool>();
+    _ws = await WebSocket.connect(wsUrl).timeout(timeout);
+    _ws!.pingInterval = const Duration(seconds: 15);
+
+    _sub = _ws!.listen(
+      _onMessage,
+      onError: (Object err) => _failPending(err),
+      onDone: () => _failPending(const SocketException('Cloud signaling WebSocket closed.')),
+    );
+
+    final regTs = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    await sendEnvelope(SignalingEnvelope(
+      type: 'register',
+      fromDeviceId: identity.deviceId,
+      plainPayloadJson: jsonEncode({
+        'deviceId': identity.deviceId,
+        'deviceName': clientName,
+        'platform': 'android',
+        'ed25519Pub': identity.ed25519PubB64Url,
+        'x25519Pub': identity.x25519PubB64Url,
+      }),
+      timestampUnix: regTs,
+    ));
+
+    final rawChallenge = await _challengeCompleter!.future.timeout(timeout);
+    final pinnedChallenge = LanHostChallenge(
+      hostId: targetHostId,
+      hostName: targetHostName,
+      hostEd25519Pub: targetHostEd25519Pub,
+      hostX25519Pub: targetHostX25519Pub,
+      nonce: rawChallenge.nonce,
+    );
+    _challenge = pinnedChallenge;
+
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    final sig = await identity.signBase64Url('auth|${identity.deviceId}|${rawChallenge.nonce}|$now');
+    await sendEnvelope(SignalingEnvelope(
+      type: 'auth_response',
+      fromDeviceId: identity.deviceId,
+      nonce: rawChallenge.nonce,
+      signatureBase64Url: sig,
+      timestampUnix: now,
+    ));
+
+    final ok = await _authOkCompleter!.future.timeout(timeout);
+    if (!ok) {
+      throw StateError('Cloud signaling rejected device authentication.');
+    }
+
+    return pinnedChallenge;
+  }
+
   Future<PairingResult> sendPairRequest({
     required String clientName,
     required String platform,

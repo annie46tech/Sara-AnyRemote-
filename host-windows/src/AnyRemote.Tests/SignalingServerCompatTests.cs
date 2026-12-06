@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using AnyRemote.Core.Config;
 using AnyRemote.Core.Identity;
 using AnyRemote.Network.Signaling;
 using Xunit;
@@ -23,6 +24,38 @@ public sealed class SignalingServerCompatTests
         // Verified bit-for-bit across Node.js identity.ts and Dart base_codecs.dart
         Assert.Equal("PC-CC6W-TAB6", pcId);
         Assert.Equal("MOB-CC6W-TAB6", mobId);
+    }
+
+    [Fact]
+    public void HostSettings_ResolveEffectiveSignalingUrl_EnforcesEnvironmentTlsPolicy()
+    {
+        var lan = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.LanOnly,
+            SignalingServerUrl = "wss://signal.example.com/ws"
+        };
+        Assert.Null(lan.ResolveEffectiveSignalingUrl());
+
+        var localDev = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.LocalDev,
+            SignalingServerUrl = "ws://127.0.0.1:8787/ws"
+        };
+        Assert.Equal("ws://127.0.0.1:8787/ws", localDev.ResolveEffectiveSignalingUrl());
+
+        var insecureProd = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.Production,
+            SignalingServerUrl = "ws://signal.example.com/ws"
+        };
+        Assert.Throws<InvalidOperationException>(() => insecureProd.ResolveEffectiveSignalingUrl());
+
+        var secureProd = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.Production,
+            SignalingServerUrl = "wss://signal.example.com/ws"
+        };
+        Assert.Equal("wss://signal.example.com/ws", secureProd.ResolveEffectiveSignalingUrl());
     }
 
     [Fact]

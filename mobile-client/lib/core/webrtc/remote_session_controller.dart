@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../config/connectivity_config.dart';
 import '../crypto/base_codecs.dart';
 import '../crypto/device_identity.dart';
 import '../network/lan_signaling_client.dart';
@@ -52,6 +53,8 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
     required DeviceIdentity identity,
     required TrustedHost host,
     String? overrideWsUrl,
+    ConnectivityProfile? connectivity,
+    List<IceServerDescriptor>? initialIceServers,
   }) async {
     await disconnect(intentional: false);
     _userDisconnected = false;
@@ -63,13 +66,17 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
     _heldKeys.clear();
     _mouseSeq = 0;
 
-    final wsUrl = (overrideWsUrl != null && overrideWsUrl.isNotEmpty) ? overrideWsUrl : host.lastWsUrl;
+    final profile = connectivity ?? ConnectivityProfile.lanOnly();
+    final useCloud = profile.usesCloudSignaling && (overrideWsUrl == null || overrideWsUrl.isEmpty);
+    final wsUrl = (overrideWsUrl != null && overrideWsUrl.isNotEmpty)
+        ? overrideWsUrl
+        : (useCloud ? profile.cloudSignalingUrl! : host.lastWsUrl);
     if (wsUrl.isEmpty) {
       state = RemoteSessionState(
         phase: SessionPhase.error,
         host: host,
-        statusText: 'No LAN WebSocket endpoint known for this PC',
-        errorMessage: 'Discover this PC on Wi-Fi or enter its LAN IP address.',
+        statusText: 'No signaling WebSocket endpoint known for this PC',
+        errorMessage: 'Discover this PC on Wi-Fi or configure a cloud signaling endpoint.',
       );
       return;
     }
@@ -87,22 +94,34 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
       state = RemoteSessionState(
         phase: SessionPhase.connectingSignaling,
         host: host,
-        statusText: 'Connecting to ${host.hostName} on Wi-Fi...',
+        statusText: useCloud
+            ? 'Connecting to Sara cloud signaling for ${host.hostName}...'
+            : 'Connecting to ${host.hostName} on Wi-Fi...',
       );
 
       final sig = LanSignalingClient(identity);
       _signaling = sig;
-      final challenge = await sig.connect(wsUrl);
+      if (useCloud) {
+        await sig.connectCloudAndAuthenticate(
+          wsUrl: wsUrl,
+          targetHostId: host.hostId,
+          targetHostName: host.hostName,
+          targetHostEd25519Pub: host.ed25519PublicKey,
+          targetHostX25519Pub: host.x25519PublicKey,
+        );
+      } else {
+        final challenge = await sig.connect(wsUrl);
 
-      if (challenge.hostId.toUpperCase() != host.hostId.toUpperCase()) {
-        throw StateError('Connected PC ID (${challenge.hostId}) does not match expected host (${host.hostId}).');
+        if (challenge.hostId.toUpperCase() != host.hostId.toUpperCase()) {
+          throw StateError('Connected PC ID (${challenge.hostId}) does not match expected host (${host.hostId}).');
+        }
+
+        state = state.copyWith(
+          phase: SessionPhase.authenticatingSignaling,
+          statusText: 'Authenticating Ed25519 identity...',
+        );
+        await sig.authenticate();
       }
-
-      state = state.copyWith(
-        phase: SessionPhase.authenticatingSignaling,
-        statusText: 'Authenticating Ed25519 identity...',
-      );
-      await sig.authenticate();
 
       _sigSub = sig.envelopes.listen(_onSignalingEnvelope);
 
@@ -111,8 +130,9 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
         statusText: 'Creating WebRTC offer & channels...',
       );
 
+      final configuredIceServers = profile.buildWebRtcIceServers(initialIceServers);
       final pc = await createPeerConnection({
-        'iceServers': <dynamic>[],
+        'iceServers': configuredIceServers,
         'sdpSemantics': 'unified-plan',
       });
       _pc = pc;
@@ -328,6 +348,15 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
 
     try {
       switch (env.type) {
+        case 'session_terminate':
+          releaseAllHeldKeys();
+          state = state.copyWith(
+            phase: SessionPhase.disconnected,
+            statusText: 'Session terminated',
+          );
+          await _cleanupConnectionOnly();
+          break;
+
         case 'session_rejected':
           final p = env.plainPayloadJson != null
               ? jsonDecode(env.plainPayloadJson!) as Map<String, dynamic>
@@ -740,6 +769,20 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
   Future<void> disconnect({bool intentional = true}) async {
     if (intentional) {
       _userDisconnected = true;
+      final sig = _signaling;
+      final id = _identity;
+      final host = _host;
+      if (sig != null && sig.isOpen && id != null && host != null && _sessionId.isNotEmpty) {
+        try {
+          await sig.sendEnvelope(SignalingEnvelope(
+            type: 'session_terminate',
+            fromDeviceId: id.deviceId,
+            toDeviceId: host.hostId,
+            sessionId: _sessionId,
+            timestampUnix: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+          ));
+        } catch (_) {}
+      }
     }
     releaseAllHeldKeys();
     await _cleanupConnectionOnly();

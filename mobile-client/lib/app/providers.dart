@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/config/connectivity_config.dart';
 import '../core/crypto/device_identity.dart';
 import '../core/network/mdns_discovery.dart';
 import '../core/storage/trust_store.dart';
@@ -69,6 +70,33 @@ final discoveredPcsProvider = StreamProvider<List<DiscoveredPc>>((ref) async* {
   final svc = ref.watch(mdnsServiceProvider);
   yield svc.current;
   yield* svc.stream;
+});
+
+final connectivityProfileProvider = Provider<ConnectivityProfile>((ref) {
+  const envName = String.fromEnvironment('SARA_ENV', defaultValue: 'lanOnly');
+  const wssUrl = String.fromEnvironment('SARA_SIGNALING_WSS_URL', defaultValue: '');
+  const stunUrl = String.fromEnvironment('SARA_STUN_URL', defaultValue: '');
+  final stunList = stunUrl.isNotEmpty ? <String>[stunUrl] : const <String>[];
+
+  switch (envName) {
+    case 'localDev':
+      return ConnectivityProfile.localDev(
+        wsUrl: wssUrl.isNotEmpty ? wssUrl : 'ws://127.0.0.1:8787/ws',
+        stunUrls: stunList,
+      );
+    case 'cloudStaging':
+      if (wssUrl.isNotEmpty) {
+        return ConnectivityProfile.cloudStaging(wssUrl: wssUrl, stunUrls: stunList);
+      }
+      return ConnectivityProfile.lanOnly();
+    case 'production':
+      if (wssUrl.isNotEmpty) {
+        return ConnectivityProfile.production(wssUrl: wssUrl, stunUrls: stunList);
+      }
+      return ConnectivityProfile.lanOnly();
+    default:
+      return ConnectivityProfile.lanOnly();
+  }
 });
 
 final remoteSessionProvider = NotifierProvider<RemoteSessionController, RemoteSessionState>(

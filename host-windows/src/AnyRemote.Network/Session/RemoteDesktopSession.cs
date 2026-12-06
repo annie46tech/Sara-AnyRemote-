@@ -222,14 +222,36 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
 
     private void InitializePeerConnection(IEnumerable<IceServerDescriptor>? iceServers, bool preferHevc)
     {
+        var mergedIce = new List<RTCIceServer>();
+        if (iceServers is not null)
+        {
+            foreach (var s in iceServers)
+            {
+                foreach (string u in s.Urls)
+                {
+                    if (!string.IsNullOrWhiteSpace(u))
+                    {
+                        mergedIce.Add(new RTCIceServer
+                        {
+                            urls = u,
+                            username = s.Username,
+                            credential = s.Credential
+                        });
+                    }
+                }
+            }
+        }
+        foreach (string stun in _settings.FallbackStunUrls)
+        {
+            if (!string.IsNullOrWhiteSpace(stun) && mergedIce.All(x => !string.Equals(x.urls, stun, StringComparison.OrdinalIgnoreCase)))
+            {
+                mergedIce.Add(new RTCIceServer { urls = stun });
+            }
+        }
+
         var config = new RTCConfiguration
         {
-            iceServers = iceServers?.Select(s => new RTCIceServer
-            {
-                urls = s.Urls.FirstOrDefault() ?? string.Empty,
-                username = s.Username,
-                credential = s.Credential
-            }).Where(s => !string.IsNullOrEmpty(s.urls)).ToList() ?? []
+            iceServers = mergedIce
         };
 
         _pc = new RTCPeerConnection(config);

@@ -25,6 +25,14 @@ public enum AppThemeMode
     Light
 }
 
+public enum ConnectivityEnvironment
+{
+    LocalDev,
+    LanOnly,
+    CloudStaging,
+    Production
+}
+
 public sealed class HostSettings
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
@@ -42,7 +50,43 @@ public sealed class HostSettings
     public bool RequireSessionConfirmation { get; set; } = true;
     public bool ShowActiveSessionBanner { get; set; } = true;
     public AppThemeMode Theme { get; set; } = AppThemeMode.Dark;
+    public ConnectivityEnvironment ConnectivityMode { get; set; } = ConnectivityEnvironment.LanOnly;
     public string SignalingServerUrl { get; set; } = "wss://signal.anyremote.local:8443/ws";
+    public List<string> FallbackStunUrls { get; set; } = [];
+
+    /// <summary>
+    /// Resolves the outbound signaling URL for the selected environment profile.
+    /// Enforces wss:// TLS on staging/production endpoints while keeping LanOnly offline.
+    /// </summary>
+    public string? ResolveEffectiveSignalingUrl()
+    {
+        if (ConnectivityMode == ConnectivityEnvironment.LanOnly)
+            return null;
+
+        string candidate = SignalingServerUrl.Trim();
+        if (string.IsNullOrEmpty(candidate))
+            return ConnectivityMode == ConnectivityEnvironment.LocalDev ? "ws://127.0.0.1:8787/ws" : null;
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out Uri? uri))
+            return null;
+
+        if (uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        bool isLoopback = uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase);
+        if (ConnectivityMode is ConnectivityEnvironment.CloudStaging or ConnectivityEnvironment.Production)
+        {
+            if (!string.Equals(uri.Scheme, "wss", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Secure wss:// is required for {ConnectivityMode} signaling URL.");
+        }
+        else if (!string.Equals(uri.Scheme, "wss", StringComparison.OrdinalIgnoreCase) &&
+                 !(string.Equals(uri.Scheme, "ws", StringComparison.OrdinalIgnoreCase) && isLoopback))
+        {
+            throw new InvalidOperationException("Plaintext ws:// signaling is permitted only for loopback LocalDev testing.");
+        }
+
+        return candidate;
+    }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

@@ -68,10 +68,17 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
             _mdns.SetLanSignalingPort(_lanServer.Port);
 
         _mdns.Start();
-        if (!string.IsNullOrWhiteSpace(_settings.SignalingServerUrl) &&
-            !_settings.SignalingServerUrl.Contains(".local", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            _signaling.Start(_settings.SignalingServerUrl);
+            string? effectiveUrl = _settings.ResolveEffectiveSignalingUrl();
+            if (!string.IsNullOrWhiteSpace(effectiveUrl))
+            {
+                _signaling.Start(effectiveUrl);
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsLogger.Error(DiagnosticsCategory.Security, "Blocked invalid outbound signaling endpoint.", ex);
         }
     }
 
