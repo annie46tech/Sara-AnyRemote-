@@ -1,0 +1,49 @@
+services:
+  sara-signaling:
+    build:
+      context: ../signaling-server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      LOG_LEVEL: info
+      SARA_DB_PATH: /data/sara-signaling.sqlite
+      SARA_JWT_SECRET: ${SARA_JWT_SECRET}
+      SARA_CORS_ORIGINS: ${SARA_CORS_ORIGINS}
+      SARA_ICE_MODE: ${SARA_ICE_MODE:-turn_ephemeral}
+      SARA_STUN_URLS: ${SARA_STUN_URLS}
+      SARA_TURN_URLS: ${SARA_TURN_URLS}
+      SARA_TURN_SHARED_SECRET: ${TURN_SHARED_SECRET}
+      SARA_TURN_TTL_SECONDS: ${SARA_TURN_TTL_SECONDS:-300}
+    volumes:
+      - sara_sqlite_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  coturn:
+    image: coturn/coturn:4.6-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TURN_REALM: ${TURN_REALM}
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET}
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf.tpl:ro
+      - ${COTURN_CERTS_DIR:-./coturn/certs}:/etc/coturn/certs:ro
+    command:
+      - sh
+      - -c
+      - |
+        sed "s|\$${TURN_REALM}|$${TURN_REALM}|g; s|\$${TURN_SHARED_SECRET}|$${TURN_SHARED_SECRET}|g" \
+          /etc/coturn/turnserver.conf.tpl > /tmp/turnserver.conf && \
+        exec turnserver -c /tmp/turnserver.conf
+
+volumes:
+  sara_sqlite_data:

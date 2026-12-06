@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import { loadConfig, type PartialConfigOverrides, type ServerConfig } from './config/env.js';
 import { IceConfigProvider } from './config/ice.js';
 import { DatabaseStore } from './db/database.js';
+import { ServerMetrics } from './monitoring/metrics.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerHealthRoutes } from './routes/health.js';
@@ -18,6 +19,7 @@ export interface SaraAppContext {
   db: DatabaseStore;
   hub: SignalingHub;
   iceProvider: IceConfigProvider;
+  metrics: ServerMetrics;
 }
 
 export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<SaraAppContext> {
@@ -32,7 +34,12 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
 
   const db = new DatabaseStore(config.dbPath);
   const iceProvider = new IceConfigProvider(config);
-  const hub = new SignalingHub(config, db, iceProvider, app.log);
+  const metrics = new ServerMetrics();
+  const hub = new SignalingHub(config, db, iceProvider, app.log, metrics);
+
+  app.addHook('onRequest', async () => {
+    metrics.httpRequestsTotal++;
+  });
 
   await app.register(helmet, {
     contentSecurityPolicy: false,
@@ -57,6 +64,9 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
 
   app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, _req, reply) => {
     const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
+    if (status === 429) {
+      metrics.rateLimitRejectionsTotal++;
+    }
     if (status >= 500) {
       app.log.error({ err }, 'Unhandled signaling server error');
     }
@@ -68,10 +78,10 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
     });
   });
 
-  registerHealthRoutes(app, db, hub);
+  registerHealthRoutes(app, config, db, hub, metrics);
   registerAuthRoutes(app, config, db);
   registerDeviceRoutes(app, config, db, hub);
-  registerSessionRoutes(app, config, db, hub, iceProvider);
+  registerSessionRoutes(app, config, db, hub, iceProvider, metrics);
   hub.registerRoutes(app);
 
   hub.start();
@@ -84,5 +94,5 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
     db.close();
   });
 
-  return { app, config, db, hub, iceProvider };
+  return { app, config, db, hub, iceProvider, metrics };
 }

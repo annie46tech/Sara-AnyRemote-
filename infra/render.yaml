@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: sara-signaling
+    runtime: docker
+    dockerfilePath: ./signaling-server/Dockerfile
+    dockerContext: ./signaling-server
+    plan: starter
+    healthCheckPath: /api/v1/health
+    disk:
+      name: sara-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "8787"
+      - key: SARA_DB_PATH
+        value: /data/sara-signaling.sqlite
+      - key: SARA_JWT_SECRET
+        sync: false
+      - key: SARA_CORS_ORIGINS
+        sync: false
+      - key: SARA_ICE_MODE
+        value: turn_ephemeral
+      - key: SARA_TURN_SHARED_SECRET
+        sync: false

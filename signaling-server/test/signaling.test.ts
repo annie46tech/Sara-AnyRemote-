@@ -642,4 +642,112 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('mints time-limited Coturn HMAC-SHA1 TURN credentials without exposing shared secret and exposes operator metrics', async () => {
+    const turnSecret = 'coturn-hmac-rotation-secret-test-value';
+    const { ctx, httpUrl, wsUrl } = await startTestServer({
+      iceMode: 'turn_ephemeral',
+      stunUrls: ['stun:turn.example.com:3478'],
+      turnUrls: ['turns:turn.example.com:5349?transport=tcp'],
+      turnSharedSecret: turnSecret,
+      turnTtlSeconds: 300,
+    });
+
+    // Regular user gets 403 on operator /metrics and /audit-logs
+    const regUser = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'regular@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Regular',
+      }),
+    });
+    const { accessToken: userToken } = (await regUser.json()) as { accessToken: string };
+    const forbiddenMetrics = await fetch(`${httpUrl}/api/v1/metrics`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    expect(forbiddenMetrics.status).toBe(403);
+
+    // Promote developer user cleanly in test DB to verify monitoring endpoint & TURN refresh
+    const regDev = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'ops@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Operator',
+      }),
+    });
+    const devRegBody = (await regDev.json()) as { user: { id: string } };
+    ctx.db['db'].prepare(`UPDATE users SET role = 'developer' WHERE id = ?`).run(devRegBody.user.id);
+    const loginDev = await fetch(`${httpUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'ops@example.com', password: 'StrongPassword123!' }),
+    });
+    const { accessToken: devToken } = (await loginDev.json()) as { accessToken: string };
+
+    const iceRes = await fetch(`${httpUrl}/api/v1/ice-config`, {
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    expect(iceRes.status).toBe(200);
+    const ice = (await iceRes.json()) as {
+      mode: string;
+      turnEnabled: boolean;
+      tlsRelayConfigured: boolean;
+      iceServers: Array<{ urls: string[]; username?: string; credential?: string }>;
+    };
+    expect(ice.mode).toBe('turn_ephemeral');
+    expect(ice.turnEnabled).toBe(true);
+    expect(ice.tlsRelayConfigured).toBe(true);
+    expect(JSON.stringify(ice)).not.toContain(turnSecret);
+
+    const turnDesc = ice.iceServers.find((s) => Boolean(s.username))!;
+    const expectedCred = crypto
+      .createHmac('sha1', turnSecret)
+      .update(turnDesc.username!)
+      .digest('base64');
+    expect(turnDesc.credential).toBe(expectedCred);
+
+    // Paired WS session injects ephemeral TURN IceServers onto session_offer
+    const pc = createTestDevice('PC', 'windows', 'Turn-Host');
+    const mob = createTestDevice('MOB', 'android', 'Turn-Phone');
+    const cPc = await authenticateWsDevice(wsUrl, pc);
+    const cMob = await authenticateWsDevice(wsUrl, mob);
+    ctx.db.grantTrustLink(pc.deviceId, mob.deviceId);
+
+    cMob.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob.deviceId,
+        to: pc.deviceId,
+        sessionId: 'turn-sess-1',
+        sealedPayload: 'hpke-offer',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const offer = (await waitForMessage(cPc.queue, (m) => m.sessionId === 'turn-sess-1')) as {
+      iceServers: Array<{ urls: string[]; username?: string; credential?: string }>;
+    };
+    expect(offer.iceServers.some((s) => Boolean(s.credential))).toBe(true);
+
+    const metricsRes = await fetch(`${httpUrl}/api/v1/metrics`, {
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    expect(metricsRes.status).toBe(200);
+    const mBody = (await metricsRes.json()) as { turnCredentialsMintedTotal: number; sessionsCreatedTotal: number };
+    expect(mBody.turnCredentialsMintedTotal).toBeGreaterThanOrEqual(2);
+    expect(mBody.sessionsCreatedTotal).toBe(1);
+
+    const auditRes = await fetch(`${httpUrl}/api/v1/audit-logs`, {
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    expect(auditRes.status).toBe(200);
+    const auditBody = (await auditRes.json()) as { events: unknown[] };
+    expect(auditBody.events.length).toBeGreaterThan(0);
+
+    cPc.ws.close();
+    cMob.ws.close();
+  });
 });

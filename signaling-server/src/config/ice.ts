@@ -11,15 +11,17 @@ export interface IceConfigSnapshot {
   mode: 'disabled' | 'stun_only' | 'turn_ephemeral';
   wanEnabled: boolean;
   turnEnabled: boolean;
+  tlsRelayConfigured: boolean;
   ttlSeconds: number;
+  expiresAtUnix: number | null;
   iceServers: IceServerDescriptor[];
   notice: string;
 }
 
 /**
- * Phase 3.5 STUN/TURN Preparation Boundary.
- * Defaults to `disabled` in Phase 3 (LAN / controlled local test only).
- * Never issues unauthenticated public TURN credentials.
+ * Phase 3.5 / Phase 4 STUN/TURN Configuration & Ephemeral Credential Provider.
+ * Defaults to `disabled` in unconfigured environments.
+ * Never returns shared secrets to clients or frontend applications.
  */
 export class IceConfigProvider {
   constructor(private readonly config: ServerConfig) {}
@@ -30,9 +32,11 @@ export class IceConfigProvider {
         mode: 'disabled',
         wanEnabled: false,
         turnEnabled: false,
+        tlsRelayConfigured: false,
         ttlSeconds: 0,
+        expiresAtUnix: null,
         iceServers: [],
-        notice: 'STUN/TURN relay disabled in Phase 3 baseline; WAN connectivity deferred to Phase 4.',
+        notice: 'STUN/TURN relay disabled; configure SARA_ICE_MODE=turn_ephemeral with Coturn for WAN fallback.',
       };
     }
 
@@ -44,15 +48,17 @@ export class IceConfigProvider {
     if (this.config.iceMode === 'stun_only') {
       return {
         mode: 'stun_only',
-        wanEnabled: false,
+        wanEnabled: this.config.stunUrls.length > 0,
         turnEnabled: false,
+        tlsRelayConfigured: false,
         ttlSeconds: 0,
+        expiresAtUnix: null,
         iceServers: descriptors,
-        notice: 'STUN discovery URLs configured without TURN relay.',
+        notice: 'STUN server URLs configured without TURN relay.',
       };
     }
 
-    // Ephemeral HMAC-SHA1 credential compatible with coturn use-auth-secret (for Phase 4 enablement)
+    // Ephemeral HMAC-SHA1 credential compatible with coturn use-auth-secret
     const expiryUnix = nowUnixSec + this.config.turnTtlSeconds;
     const safeSubject = subjectId.replace(/[^a-zA-Z0-9_-]/g, '');
     const username = `${expiryUnix}:${safeSubject}`;
@@ -67,13 +73,17 @@ export class IceConfigProvider {
       credential,
     });
 
+    const tlsRelayConfigured = this.config.turnUrls.some((u) => u.startsWith('turns:'));
+
     return {
       mode: 'turn_ephemeral',
-      wanEnabled: false,
+      wanEnabled: true,
       turnEnabled: true,
+      tlsRelayConfigured,
       ttlSeconds: this.config.turnTtlSeconds,
+      expiresAtUnix: expiryUnix,
       iceServers: descriptors,
-      notice: 'Ephemeral time-limited TURN credentials prepared.',
+      notice: 'Time-limited ephemeral TURN credentials minted server-side.',
     };
   }
 }

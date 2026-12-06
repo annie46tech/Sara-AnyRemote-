@@ -1,0 +1,33 @@
+# Fly.io Deployment Template for Sara (AnyRemote) Signaling Server
+# Persistent WebSockets + Attached Volume for SQLite (/data)
+
+app = "sara-signaling"
+primary_region = "sin"
+
+[build]
+  dockerfile = "../signaling-server/Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "8787"
+  SARA_DB_PATH = "/data/sara-signaling.sqlite"
+  SARA_TURN_TTL_SECONDS = "300"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/v1/health"
+
+[[mounts]]
+  source = "sara_data"
+  destination = "/data"
+  initial_size = "1gb"

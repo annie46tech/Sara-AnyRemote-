@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { ServerConfig } from '../config/env.js';
 import type { IceConfigProvider } from '../config/ice.js';
 import type { DatabaseStore, DevicePlatform } from '../db/database.js';
+import type { ServerMetrics } from '../monitoring/metrics.js';
 import {
   deriveDeviceId,
   expectedPrefixForPlatform,
@@ -82,7 +83,8 @@ export class SignalingHub {
     private readonly config: ServerConfig,
     private readonly db: DatabaseStore,
     private readonly iceProvider: IceConfigProvider,
-    private readonly logger: FastifyBaseLogger
+    private readonly logger: FastifyBaseLogger,
+    private readonly metrics?: ServerMetrics
   ) {}
 
   start(): void {
@@ -164,6 +166,7 @@ export class SignalingHub {
       rateTimestamps: [],
     };
     this.allSockets.add(conn);
+    if (this.metrics) this.metrics.wsConnectionsTotal++;
 
     conn.authTimer = setTimeout(() => {
       if (!conn.authenticated) {
@@ -203,6 +206,7 @@ export class SignalingHub {
       conn.authTimer = null;
     }
     this.allSockets.delete(conn);
+    if (conn.authenticated && this.metrics) this.metrics.wsDisconnectsTotal++;
     if (conn.deviceId && this.connections.get(conn.deviceId) === conn) {
       this.connections.delete(conn.deviceId);
     }
@@ -215,6 +219,7 @@ export class SignalingHub {
       if (now - conn.lastHeartbeatAt > this.config.wsHeartbeatTimeoutMs) {
         const deviceId = conn.deviceId ?? 'unknown';
         this.logger.warn({ deviceId }, 'Closing stale signaling socket after heartbeat timeout');
+        if (this.metrics) this.metrics.wsHeartbeatTimeoutsTotal++;
         this.db.recordAudit({
           actorType: 'device',
           actorId: deviceId,
@@ -244,6 +249,7 @@ export class SignalingHub {
 
   private handleRawMessage(conn: SocketSession, raw: Buffer | ArrayBuffer | Buffer[]): void {
     if (!this.checkWsRateLimit(conn)) {
+      if (this.metrics) this.metrics.rateLimitRejectionsTotal++;
       this.sendError(conn.socket, 'RATE_LIMITED', 'Too many signaling messages.');
       this.db.recordAudit({
         actorType: 'device',
@@ -488,6 +494,7 @@ export class SignalingHub {
 
     const signedString = `auth|${pending.deviceId}|${env.nonce}|${env.timestamp}`;
     if (!verifyEd25519Signature(pending.ed25519Pub, signedString, env.signature)) {
+      if (this.metrics) this.metrics.authFailuresTotal++;
       this.sendError(conn.socket, 'INVALID_SIGNATURE', 'Ed25519 signature verification failed.');
       this.db.recordAudit({
         actorType: 'device',
@@ -586,6 +593,7 @@ export class SignalingHub {
       return;
     }
     if (!this.db.hasActiveTrustLink(senderId, env.to)) {
+      if (this.metrics) this.metrics.sessionsRejectedTotal++;
       this.sendError(
         conn.socket,
         'UNAUTHORIZED_SESSION',
@@ -611,8 +619,12 @@ export class SignalingHub {
       hostDeviceId: env.to,
       clientDeviceId: senderId,
     });
+    if (this.metrics) this.metrics.sessionsCreatedTotal++;
 
     const iceSnapshot = this.iceProvider.getSessionIceConfig(env.sessionId);
+    if (iceSnapshot.turnEnabled && this.metrics) {
+      this.metrics.turnCredentialsMintedTotal++;
+    }
     const delivered = this.sendToDevice(env.to, {
       ...env,
       from: senderId,
