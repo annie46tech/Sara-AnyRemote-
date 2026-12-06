@@ -927,4 +927,122 @@ export class DatabaseStore {
       .run(new Date().toISOString(), inviteId);
     return Number(res.changes) === 1;
   }
+
+  // --- Phase 9 Privacy Self-Service (GDPR/CCPA Export & Account Deletion) ---
+
+  exportUserData(userId: string): {
+    exportedAt: string;
+    user: {
+      id: string;
+      email: string;
+      displayName: string;
+      role: UserRole;
+      createdAt: string;
+    };
+    devices: DeviceRecord[];
+    trustLinks: Array<{
+      id: string;
+      hostDeviceId: string;
+      clientDeviceId: string;
+      allowClipboard: boolean;
+      requireConfirmation: boolean;
+      approvedAt: string;
+    }>;
+    sessions: SessionRecord[];
+    recentAudits: Array<{
+      id: string;
+      actorType: string;
+      actorId: string;
+      eventType: string;
+      targetId: string | null;
+      outcome: string;
+      metadataJson: string;
+      createdAt: string;
+    }>;
+  } | null {
+    const user = this.findUserById(userId);
+    if (!user) return null;
+
+    const devices = this.listDevicesByOwner(userId);
+    const trustLinks = this.listTrustLinksForUser(userId);
+    const sessions = this.listSessionsForUser(userId);
+    const recentAudits = this.db
+      .prepare(
+        `SELECT id, actor_type AS actorType, actor_id AS actorId, event_type AS eventType,
+                target_id AS targetId, outcome, metadata_json AS metadataJson, created_at AS createdAt
+         FROM audit_logs
+         WHERE actor_id = ?
+         ORDER BY created_at DESC
+         LIMIT 100`
+      )
+      .all(userId) as Array<{
+      id: string;
+      actorType: string;
+      actorId: string;
+      eventType: string;
+      targetId: string | null;
+      outcome: string;
+      metadataJson: string;
+      createdAt: string;
+    }>;
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+      devices,
+      trustLinks,
+      sessions,
+      recentAudits,
+    };
+  }
+
+  deleteUserAccount(userId: string): { deleted: boolean; revokedDeviceIds: string[] } {
+    const user = this.findUserById(userId);
+    if (!user) {
+      return { deleted: false, revokedDeviceIds: [] };
+    }
+
+    const ownedRows = this.db
+      .prepare(`SELECT device_id FROM devices WHERE owner_user_id = ?`)
+      .all(userId) as Array<{ device_id: string }>;
+    const revokedDeviceIds = ownedRows.map((r) => r.device_id);
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const deviceId of revokedDeviceIds) {
+        this.revokeDevice(deviceId, userId, 'account_deleted');
+        this.db
+          .prepare(`UPDATE devices SET device_name = 'Deleted Device' WHERE device_id = ?`)
+          .run(deviceId);
+      }
+
+      this.db
+        .prepare(`UPDATE beta_invites SET invited_email = NULL WHERE LOWER(invited_email) = ?`)
+        .run(user.email.toLowerCase());
+
+      this.db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
+
+      this.recordAudit({
+        actorType: 'system',
+        actorId: userId,
+        eventType: 'account_deleted',
+        targetId: userId,
+        outcome: 'allowed',
+        metadata: { revokedDeviceCount: revokedDeviceIds.length },
+      });
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    return { deleted: true, revokedDeviceIds };
+  }
 }

@@ -80,7 +80,7 @@ export async function buildApp(overrides: PartialConfigOverrides = {}): Promise<
   });
 
   registerHealthRoutes(app, config, db, hub, metrics);
-  registerAuthRoutes(app, config, db, metrics);
+  registerAuthRoutes(app, config, db, metrics, hub);
   registerInviteRoutes(app, config, db);
   registerDeviceRoutes(app, config, db, hub);
   registerSessionRoutes(app, config, db, hub, iceProvider, metrics);

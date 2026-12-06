@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ServerConfig } from '../config/env.js';
 import type { DatabaseStore, UserRole } from '../db/database.js';
 import type { ServerMetrics } from '../monitoring/metrics.js';
+import type { SignalingHub } from '../ws/signalingHub.js';
 import {
   hashPassword,
   sha256Hex,
@@ -29,11 +30,16 @@ const RefreshBodySchema = z.object({
   refreshToken: z.string().min(16).max(256),
 });
 
+const DeleteAccountBodySchema = z.object({
+  password: z.string().min(1).max(128),
+});
+
 export function registerAuthRoutes(
   app: FastifyInstance,
   config: ServerConfig,
   db: DatabaseStore,
-  metrics?: ServerMetrics
+  metrics?: ServerMetrics,
+  hub?: SignalingHub
 ): void {
   app.post('/api/v1/auth/register', async (request, reply) => {
     const parsed = RegisterBodySchema.safeParse(request.body);
@@ -228,5 +234,55 @@ export function registerAuthRoutes(
       db.revokeRefreshSession(sha256Hex(parsed.data.refreshToken));
     }
     return reply.send({ ok: true });
+  });
+
+  app.get('/api/v1/auth/export', { preHandler: requireAuth }, async (request, reply) => {
+    const bundle = db.exportUserData(request.authUser!.sub);
+    if (!bundle) {
+      return reply.code(404).send({
+        error: { code: 'USER_NOT_FOUND', message: 'User account not found or deleted.' },
+      });
+    }
+    db.recordAudit({
+      actorType: 'user',
+      actorId: request.authUser!.sub,
+      eventType: 'user_data_exported',
+      targetId: request.authUser!.sub,
+      outcome: 'allowed',
+    });
+    return reply.send(bundle);
+  });
+
+  app.delete('/api/v1/auth/account', { preHandler: requireAuth }, async (request, reply) => {
+    const parsed = DeleteAccountBodySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'Current password is required to delete account.' },
+      });
+    }
+
+    const user = db.findUserById(request.authUser!.sub);
+    if (!user) {
+      return reply.code(404).send({
+        error: { code: 'USER_NOT_FOUND', message: 'User account not found or already deleted.' },
+      });
+    }
+
+    const passwordValid = await verifyPassword(parsed.data.password, user.passwordHash);
+    if (!passwordValid) {
+      return reply.code(403).send({
+        error: { code: 'INVALID_PASSWORD', message: 'Incorrect password.' },
+      });
+    }
+
+    const result = db.deleteUserAccount(user.id);
+    for (const deviceId of result.revokedDeviceIds) {
+      hub?.disconnectDevice(deviceId, 4003, 'Account deleted');
+    }
+
+    return reply.send({
+      ok: true,
+      revokedDevices: result.revokedDeviceIds.length,
+    });
   });
 }

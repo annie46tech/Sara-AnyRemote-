@@ -6,8 +6,9 @@ import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type SaraAppContext } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
+import { IceConfigProvider } from '../src/config/ice.js';
 import { DatabaseStore } from '../src/db/database.js';
-import { deriveDeviceId, sha256Hex, toBase64Url } from '../src/crypto/identity.js';
+import { deriveDeviceId, sha256Hex, signJwt, toBase64Url } from '../src/crypto/identity.js';
 
 interface TestDeviceKeys {
   deviceId: string;
@@ -1137,5 +1138,145 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
     expect(Number(m.inviteRejectionsTotal)).toBeGreaterThanOrEqual(4);
     expect(Number(m.processMemoryRssMb)).toBeGreaterThan(0);
     expect(pilotInvite.id).toBeTruthy();
+  });
+
+  it('supports GDPR/CCPA user data export and self-service account deletion with immediate live WS cutoff', async () => {
+    const { httpUrl, wsUrl } = await startTestServer();
+    const pc = createTestDevice('PC', 'windows', 'Privacy-Host');
+    const mob = createTestDevice('MOB', 'android', 'Privacy-Phone');
+
+    const regRes = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'privacy@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'PrivacyTester',
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const regData = (await regRes.json()) as {
+      accessToken: string;
+      refreshToken: string;
+      user: { id: string; email: string };
+    };
+
+    const devReg = await fetch(`${httpUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regData.accessToken}` },
+      body: JSON.stringify({
+        deviceId: pc.deviceId,
+        deviceName: pc.deviceName,
+        platform: pc.platform,
+        ed25519Pub: pc.ed25519PubB64u,
+        x25519Pub: pc.x25519PubB64u,
+        appVersion: '0.2.0-rc.1',
+      }),
+    });
+    expect(devReg.status).toBe(201);
+
+    // Authenticate host over WebSocket before deletion
+    const hostConn = await authenticateWsDevice(wsUrl, pc);
+    const mobConn = await authenticateWsDevice(wsUrl, mob);
+    const closedPromise = new Promise<{ code: number; reason: string }>((resolve) => {
+      hostConn.ws.once('close', (code, reason) =>
+        resolve({ code, reason: reason.toString('utf8') })
+      );
+    });
+
+    // Export bundle returns user + devices without password hashes or refresh tokens
+    const exportRes = await fetch(`${httpUrl}/api/v1/auth/export`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    expect(exportRes.status).toBe(200);
+    const exportedText = await exportRes.text();
+    const exported = JSON.parse(exportedText) as {
+      user: { email: string; displayName: string };
+      devices: Array<{ deviceId: string }>;
+      recentAudits: Array<{ eventType: string }>;
+    };
+    expect(exported.user.email).toBe('privacy@example.com');
+    expect(exported.devices.some((d) => d.deviceId === pc.deviceId)).toBe(true);
+    expect(exportedText).not.toContain('passwordHash');
+    expect(exportedText).not.toContain(regData.refreshToken);
+
+    // Wrong password must not delete account
+    const wrongDelRes = await fetch(`${httpUrl}/api/v1/auth/account`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regData.accessToken}` },
+      body: JSON.stringify({ password: 'WrongPassword!' }),
+    });
+    expect(wrongDelRes.status).toBe(403);
+
+    // Correct password deletes account, revokes owned devices, and cuts off live WS immediately
+    const okDelRes = await fetch(`${httpUrl}/api/v1/auth/account`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regData.accessToken}` },
+      body: JSON.stringify({ password: 'StrongPassword123!' }),
+    });
+    expect(okDelRes.status).toBe(200);
+    const delBody = (await okDelRes.json()) as { ok: boolean; revokedDevices: number };
+    expect(delBody.ok).toBe(true);
+    expect(delBody.revokedDevices).toBe(1);
+
+    const closed = await closedPromise;
+    expect(closed.code).toBe(4003);
+
+    // Subsequent login and refresh attempts fail
+    const postLogin = await fetch(`${httpUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'privacy@example.com', password: 'StrongPassword123!' }),
+    });
+    expect(postLogin.status).toBe(401);
+
+    const postRefresh = await fetch(`${httpUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: regData.refreshToken }),
+    });
+    expect(postRefresh.status).toBe(401);
+
+    mobConn.ws.close();
+  });
+
+  it('rejects expired JWT tokens and mints bounded-TTL TURN credentials that expire deterministically', async () => {
+    const turnSecret = 'phase9-turn-expiry-secret-key';
+    const { ctx, httpUrl } = await startTestServer({
+      iceMode: 'turn_ephemeral',
+      turnUrls: ['turns:turn.example.com:5349?transport=tcp'],
+      turnSharedSecret: turnSecret,
+      turnTtlSeconds: 60,
+    });
+
+    // Expired JWT rejected with 401 on /api/v1/auth/export and /api/v1/auth/me
+    const expiredJwt = signJwt({ sub: 'user-1', role: 'user' }, ctx.config.jwtSecret, -10);
+    const meRes = await fetch(`${httpUrl}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${expiredJwt}` },
+    });
+    expect(meRes.status).toBe(401);
+    const expRes = await fetch(`${httpUrl}/api/v1/auth/export`, {
+      headers: { Authorization: `Bearer ${expiredJwt}` },
+    });
+    expect(expRes.status).toBe(401);
+
+    // Ephemeral Coturn HMAC-SHA1 credential expires cleanly once t > expiryUnix
+    const ice = new IceConfigProvider(ctx.config);
+    const issuedAt = 1_700_000_000;
+    const bundle = ice.getSessionIceConfig('PC_TEST1234', issuedAt);
+    const turnEntry = bundle.iceServers.find((s) => s.username && s.credential);
+    expect(turnEntry).toBeDefined();
+    expect(bundle.ttlSeconds).toBe(60);
+
+    const [expiryStr] = String(turnEntry!.username).split(':');
+    const expiryUnix = Number(expiryStr);
+    expect(expiryUnix).toBe(issuedAt + 60);
+
+    const expectedHmac = crypto
+      .createHmac('sha1', turnSecret)
+      .update(String(turnEntry!.username))
+      .digest('base64');
+    expect(turnEntry!.credential).toBe(expectedHmac);
+    expect(issuedAt + 61 > expiryUnix).toBe(true);
   });
 });
