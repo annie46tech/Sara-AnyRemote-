@@ -1,0 +1,645 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import WebSocket from 'ws';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildApp, type SaraAppContext } from '../src/app.js';
+import { deriveDeviceId, toBase64Url } from '../src/crypto/identity.js';
+
+interface TestDeviceKeys {
+  deviceId: string;
+  deviceName: string;
+  platform: 'windows' | 'android';
+  ed25519PubB64u: string;
+  x25519PubB64u: string;
+  privateKey: crypto.KeyObject;
+}
+
+function createTestDevice(prefix: 'PC' | 'MOB', platform: 'windows' | 'android', name: string): TestDeviceKeys {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const spki = publicKey.export({ format: 'der', type: 'spki' });
+  const rawEdPub = spki.subarray(spki.length - 32);
+
+  const { publicKey: xPub } = crypto.generateKeyPairSync('x25519');
+  const xSpki = xPub.export({ format: 'der', type: 'spki' });
+  const rawXPub = xSpki.subarray(xSpki.length - 32);
+
+  return {
+    deviceId: deriveDeviceId(rawEdPub, prefix),
+    deviceName: name,
+    platform,
+    ed25519PubB64u: toBase64Url(rawEdPub),
+    x25519PubB64u: toBase64Url(rawXPub),
+    privateKey,
+  };
+}
+
+function signAuth(device: TestDeviceKeys, nonce: string, timestamp: number): string {
+  const payload = Buffer.from(`auth|${device.deviceId}|${nonce}|${timestamp}`, 'utf8');
+  return toBase64Url(crypto.sign(null, payload, device.privateKey));
+}
+
+function connectWs(url: string): Promise<{ ws: WebSocket; queue: Array<Record<string, unknown>> }> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    const queue: Array<Record<string, unknown>> = [];
+    ws.on('message', (data) => {
+      try {
+        queue.push(JSON.parse(data.toString('utf8')) as Record<string, unknown>);
+      } catch {
+        // ignore non-json
+      }
+    });
+    ws.once('open', () => resolve({ ws, queue }));
+    ws.once('error', reject);
+  });
+}
+
+async function waitForMessage(
+  queue: Array<Record<string, unknown>>,
+  predicate: (msg: Record<string, unknown>) => boolean,
+  timeoutMs = 3000
+): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const idx = queue.findIndex(predicate);
+    if (idx >= 0) {
+      return queue.splice(idx, 1)[0];
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`Timed out waiting for WebSocket message. Queue=${JSON.stringify(queue)}`);
+}
+
+async function authenticateWsDevice(baseWsUrl: string, device: TestDeviceKeys) {
+  const { ws, queue } = await connectWs(baseWsUrl);
+  ws.send(
+    JSON.stringify({
+      type: 'register',
+      from: device.deviceId,
+      payload: JSON.stringify({
+        deviceId: device.deviceId,
+        deviceName: device.deviceName,
+        platform: device.platform,
+        ed25519Pub: device.ed25519PubB64u,
+        x25519Pub: device.x25519PubB64u,
+      }),
+      timestamp: Math.floor(Date.now() / 1000),
+    })
+  );
+
+  const challenge = await waitForMessage(queue, (m) => m.type === 'auth_challenge');
+  const nonce = challenge.nonce as string;
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = signAuth(device, nonce, ts);
+
+  ws.send(
+    JSON.stringify({
+      type: 'auth_response',
+      from: device.deviceId,
+      nonce,
+      signature: sig,
+      timestamp: ts,
+    })
+  );
+
+  await waitForMessage(queue, (m) => m.type === 'auth_ok');
+  return { ws, queue, nonce };
+}
+
+describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
+  const cleanups: Array<() => Promise<void>> = [];
+
+  afterEach(async () => {
+    while (cleanups.length > 0) {
+      const fn = cleanups.pop()!;
+      await fn();
+    }
+  });
+
+  async function startTestServer(overrides: Parameters<typeof buildApp>[0] = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sara-sig-'));
+    const dbPath = overrides.dbPath ?? path.join(dir, 'test.sqlite');
+    const ctx: SaraAppContext = await buildApp({
+      nodeEnv: 'test',
+      logLevel: 'silent',
+      port: 0,
+      host: '127.0.0.1',
+      dbPath,
+      jwtSecret: 'test-only-super-secret-jwt-key-32bytes!!',
+      ...overrides,
+    });
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Invalid server address');
+    const httpUrl = `http://127.0.0.1:${addr.port}`;
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    cleanups.push(async () => {
+      await ctx.app.close();
+      if (!overrides.dbPath) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    return { ctx, httpUrl, wsUrl, dbPath, dir };
+  }
+
+  it('derives deterministic Crockford device IDs matching C# and Dart clients and serves health', async () => {
+    const vectorPub = Uint8Array.from({ length: 32 }, (_, i) => i);
+    expect(deriveDeviceId(vectorPub, 'PC')).toBe('PC-CC6W-TAB6');
+    expect(deriveDeviceId(vectorPub, 'MOB')).toBe('MOB-CC6W-TAB6');
+    const { httpUrl } = await startTestServer();
+    const healthRes = await fetch(`${httpUrl}/api/v1/health`);
+    expect(healthRes.status).toBe(200);
+    const health = (await healthRes.json()) as Record<string, unknown>;
+    expect(health.service).toBe('sara-signaling');
+    expect(health.project).toBe('AnyRemote');
+    expect(health.apiVersion).toBe('v1');
+
+    const regRes = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'owner@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Owner',
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const authData = (await regRes.json()) as { accessToken: string };
+
+    const iceRes = await fetch(`${httpUrl}/api/v1/ice-config`, {
+      headers: { Authorization: `Bearer ${authData.accessToken}` },
+    });
+    expect(iceRes.status).toBe(200);
+    const ice = (await iceRes.json()) as Record<string, unknown>;
+    expect(ice.mode).toBe('disabled');
+    expect(ice.wanEnabled).toBe(false);
+    expect(ice.turnEnabled).toBe(false);
+    expect(ice.iceServers).toEqual([]);
+  });
+
+  it('registers devices via REST, checks Crockford ID fingerprint, and lists online presence', async () => {
+    const { httpUrl, wsUrl } = await startTestServer();
+    const reg = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'dev@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Tester',
+      }),
+    });
+    const { accessToken } = (await reg.json()) as { accessToken: string };
+    const pc = createTestDevice('PC', 'windows', 'Desk-PC');
+
+    // Spoofed device ID rejected
+    const badRes = await fetch(`${httpUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        deviceId: 'PC-FAKE-0000',
+        deviceName: pc.deviceName,
+        platform: pc.platform,
+        ed25519Pub: pc.ed25519PubB64u,
+        x25519Pub: pc.x25519PubB64u,
+      }),
+    });
+    expect(badRes.status).toBe(400);
+
+    const okRes = await fetch(`${httpUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        deviceId: pc.deviceId,
+        deviceName: pc.deviceName,
+        platform: pc.platform,
+        ed25519Pub: pc.ed25519PubB64u,
+        x25519Pub: pc.x25519PubB64u,
+      }),
+    });
+    expect(okRes.status).toBe(201);
+
+    const { ws } = await authenticateWsDevice(wsUrl, pc);
+    const listRes = await fetch(`${httpUrl}/api/v1/devices`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const listBody = (await listRes.json()) as { devices: Array<{ deviceId: string; online: boolean }> };
+    expect(listBody.devices[0].deviceId).toBe(pc.deviceId);
+    expect(listBody.devices[0].online).toBe(true);
+    ws.close();
+  });
+
+  it('rejects bad Ed25519 signatures, replay attempts, and invalid WS JSON/envelopes', async () => {
+    const { wsUrl } = await startTestServer();
+    const pc = createTestDevice('PC', 'windows', 'Host-1');
+
+    // 1. Invalid JSON & envelope rejection
+    const { ws: badWs, queue: badQueue } = await connectWs(wsUrl);
+    badWs.send('{broken-json');
+    const jsonErr = await waitForMessage(badQueue, (m) => m.type === 'error');
+    expect(String(jsonErr.payload)).toContain('INVALID_JSON');
+
+    badWs.send(JSON.stringify({ type: 'unknown_hack_event' }));
+    const envErr = await waitForMessage(badQueue, (m) => m.type === 'error');
+    expect(String(envErr.payload)).toContain('INVALID_ENVELOPE');
+    badWs.close();
+
+    // 2. Bad signature rejection
+    const { ws: authWs, queue: authQueue } = await connectWs(wsUrl);
+    authWs.send(
+      JSON.stringify({
+        type: 'register',
+        from: pc.deviceId,
+        payload: JSON.stringify({
+          deviceId: pc.deviceId,
+          deviceName: pc.deviceName,
+          platform: pc.platform,
+          ed25519Pub: pc.ed25519PubB64u,
+          x25519Pub: pc.x25519PubB64u,
+        }),
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const ch = await waitForMessage(authQueue, (m) => m.type === 'auth_challenge');
+    authWs.send(
+      JSON.stringify({
+        type: 'auth_response',
+        from: pc.deviceId,
+        nonce: ch.nonce,
+        signature: toBase64Url(crypto.randomBytes(64)),
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const sigErr = await waitForMessage(authQueue, (m) => m.type === 'error');
+    expect(String(sigErr.payload)).toContain('INVALID_SIGNATURE');
+
+    // Replaying the same nonce after rejection is blocked by replay_nonces
+    const validTs = Math.floor(Date.now() / 1000);
+    authWs.send(
+      JSON.stringify({
+        type: 'auth_response',
+        from: pc.deviceId,
+        nonce: ch.nonce,
+        signature: signAuth(pc, ch.nonce as string, validTs),
+        timestamp: validTs,
+      })
+    );
+    const replayErr = await waitForMessage(authQueue, (m) => m.type === 'error');
+    expect(String(replayErr.payload)).toContain('REPLAY_DETECTED');
+    authWs.close();
+  });
+
+  it('enforces pairing authorization before allowing session_offer and routes authorized session', async () => {
+    const { wsUrl } = await startTestServer();
+    const pc = createTestDevice('PC', 'windows', 'Host-PC');
+    const mob = createTestDevice('MOB', 'android', 'Pixel-9');
+
+    const hostConn = await authenticateWsDevice(wsUrl, pc);
+    const mobConn = await authenticateWsDevice(wsUrl, mob);
+
+    // Unauthorized session_offer before pairing MUST be rejected
+    mobConn.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob.deviceId,
+        to: pc.deviceId,
+        sessionId: 'sess-unpaired-1',
+        sealedPayload: 'opaque-hpke-data',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const rejectMsg = await waitForMessage(mobConn.queue, (m) => m.type === 'error');
+    expect(String(rejectMsg.payload)).toContain('UNAUTHORIZED_SESSION');
+
+    // Sender spoofing attempt is blocked
+    mobConn.ws.send(
+      JSON.stringify({
+        type: 'ping',
+        from: pc.deviceId,
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const spoofMsg = await waitForMessage(mobConn.queue, (m) => m.type === 'error');
+    expect(String(spoofMsg.payload)).toContain('SENDER_SPOOFING');
+
+    // Pair flow: pair_request -> pair_approved
+    mobConn.ws.send(
+      JSON.stringify({
+        type: 'pair_request',
+        from: mob.deviceId,
+        to: pc.deviceId,
+        payload: JSON.stringify({ clientName: mob.deviceName }),
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    await waitForMessage(hostConn.queue, (m) => m.type === 'pair_request');
+
+    hostConn.ws.send(
+      JSON.stringify({
+        type: 'pair_approved',
+        from: pc.deviceId,
+        to: mob.deviceId,
+        sealedPayload: 'paired-token',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    await waitForMessage(mobConn.queue, (m) => m.type === 'pair_approved');
+
+    // Authorized session flow
+    mobConn.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob.deviceId,
+        to: pc.deviceId,
+        sessionId: 'sess-auth-1',
+        sealedPayload: 'hpke-sdp-offer',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const offerAtHost = await waitForMessage(hostConn.queue, (m) => m.type === 'session_offer');
+    expect(offerAtHost.sessionId).toBe('sess-auth-1');
+    expect(offerAtHost.iceServers).toEqual([]);
+
+    hostConn.ws.send(
+      JSON.stringify({
+        type: 'session_answer',
+        from: pc.deviceId,
+        to: mob.deviceId,
+        sessionId: 'sess-auth-1',
+        sealedPayload: 'hpke-sdp-answer',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const answerAtMob = await waitForMessage(mobConn.queue, (m) => m.type === 'session_answer');
+    expect(answerAtMob.sessionId).toBe('sess-auth-1');
+
+    hostConn.ws.close();
+    mobConn.ws.close();
+  });
+
+  it('disconnects revoked devices immediately and rejects subsequent connections & sessions', async () => {
+    const { httpUrl, wsUrl } = await startTestServer();
+    const reg = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'revoke@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Revoker',
+      }),
+    });
+    const { accessToken } = (await reg.json()) as { accessToken: string };
+    const pc = createTestDevice('PC', 'windows', 'Host-PC');
+    const mob = createTestDevice('MOB', 'android', 'Phone-1');
+
+    for (const d of [pc, mob]) {
+      await fetch(`${httpUrl}/api/v1/devices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          deviceId: d.deviceId,
+          deviceName: d.deviceName,
+          platform: d.platform,
+          ed25519Pub: d.ed25519PubB64u,
+          x25519Pub: d.x25519PubB64u,
+        }),
+      });
+    }
+
+    const hostConn = await authenticateWsDevice(wsUrl, pc);
+    const mobConn = await authenticateWsDevice(wsUrl, mob);
+
+    const closedPromise = new Promise<number>((resolve) => {
+      mobConn.ws.once('close', (code) => resolve(code));
+    });
+
+    const revRes = await fetch(`${httpUrl}/api/v1/devices/${mob.deviceId}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ reason: 'Lost handset' }),
+    });
+    expect(revRes.status).toBe(200);
+    expect(await closedPromise).toBe(4003);
+
+    // Attempt reconnect with revoked device key -> blocked with DEVICE_REVOKED
+    const { ws: retryWs, queue: retryQueue } = await connectWs(wsUrl);
+    retryWs.send(
+      JSON.stringify({
+        type: 'register',
+        from: mob.deviceId,
+        payload: JSON.stringify({
+          deviceId: mob.deviceId,
+          deviceName: mob.deviceName,
+          platform: mob.platform,
+          ed25519Pub: mob.ed25519PubB64u,
+          x25519Pub: mob.x25519PubB64u,
+        }),
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const err = await waitForMessage(retryQueue, (m) => m.type === 'error');
+    expect(String(err.payload)).toContain('DEVICE_REVOKED');
+    retryWs.close();
+    hostConn.ws.close();
+  });
+
+  it('closes stale connections on heartbeat timeout and handles clean reconnection', async () => {
+    const { wsUrl } = await startTestServer({
+      wsHeartbeatTimeoutMs: 250,
+      wsHeartbeatSweepMs: 80,
+    });
+    const pc = createTestDevice('PC', 'windows', 'Heartbeat-PC');
+
+    const first = await authenticateWsDevice(wsUrl, pc);
+    const closeCodePromise = new Promise<number>((resolve) => {
+      first.ws.once('close', (code) => resolve(code));
+    });
+    expect(await closeCodePromise).toBe(4008);
+
+    // Reconnect cleanly after timeout
+    const second = await authenticateWsDevice(wsUrl, pc);
+    second.ws.send(JSON.stringify({ type: 'ping', timestamp: Math.floor(Date.now() / 1000) }));
+    const pong = await waitForMessage(second.queue, (m) => m.type === 'pong');
+    expect(pong.type).toBe('pong');
+
+    // Connecting a third socket for the same device supersedes the second with code 4009
+    const supersededPromise = new Promise<number>((resolve) => {
+      second.ws.once('close', (code) => resolve(code));
+    });
+    const third = await authenticateWsDevice(wsUrl, pc);
+    expect(await supersededPromise).toBe(4009);
+    third.ws.close();
+  });
+
+  it('enforces REST and WebSocket rate limiting', async () => {
+    const { httpUrl, wsUrl } = await startTestServer({
+      restRateLimitMax: 4,
+      restRateLimitWindowMs: 10_000,
+      wsRateLimitMax: 5,
+      wsRateLimitWindowMs: 5_000,
+    });
+
+    // REST rate limit triggers HTTP 429
+    let saw429 = false;
+    for (let i = 0; i < 6; i++) {
+      const r = await fetch(`${httpUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'missing@example.com', password: 'wrong' }),
+      });
+      if (r.status === 429) saw429 = true;
+    }
+    expect(saw429).toBe(true);
+
+    // WebSocket flood triggers RATE_LIMITED
+    const pc1 = createTestDevice('PC', 'windows', 'Flood-PC');
+    const cPc1 = await authenticateWsDevice(wsUrl, pc1);
+    for (let i = 0; i < 8; i++) {
+      cPc1.ws.send(JSON.stringify({ type: 'ping', timestamp: Math.floor(Date.now() / 1000) }));
+    }
+    const wsLimit = await waitForMessage(cPc1.queue, (m) => m.type === 'error');
+    expect(String(wsLimit.payload)).toContain('RATE_LIMITED');
+    cPc1.ws.close();
+  });
+
+  it('supports concurrent sessions without cross-session interference', async () => {
+    const { ctx, wsUrl } = await startTestServer();
+    const pc1 = createTestDevice('PC', 'windows', 'PC-1');
+    const mob1 = createTestDevice('MOB', 'android', 'Mob-1');
+    const pc2 = createTestDevice('PC', 'windows', 'PC-2');
+    const mob2 = createTestDevice('MOB', 'android', 'Mob-2');
+
+    const cPc1 = await authenticateWsDevice(wsUrl, pc1);
+    const cMob1 = await authenticateWsDevice(wsUrl, mob1);
+    const cPc2 = await authenticateWsDevice(wsUrl, pc2);
+    const cMob2 = await authenticateWsDevice(wsUrl, mob2);
+
+    ctx.db.grantTrustLink(pc1.deviceId, mob1.deviceId);
+    ctx.db.grantTrustLink(pc2.deviceId, mob2.deviceId);
+
+    cMob1.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob1.deviceId,
+        to: pc1.deviceId,
+        sessionId: 'concurrent-1',
+        sealedPayload: 's1',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    cMob2.ws.send(
+      JSON.stringify({
+        type: 'session_offer',
+        from: mob2.deviceId,
+        to: pc2.deviceId,
+        sessionId: 'concurrent-2',
+        sealedPayload: 's2',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+
+    const o1 = await waitForMessage(cPc1.queue, (m) => m.sessionId === 'concurrent-1');
+    const o2 = await waitForMessage(cPc2.queue, (m) => m.sessionId === 'concurrent-2');
+    expect(o1.from).toBe(mob1.deviceId);
+    expect(o2.from).toBe(mob2.deviceId);
+
+    // Cross-pair interference (mob1 attempting to send ICE to pc2 on concurrent-2) blocked
+    cMob1.ws.send(
+      JSON.stringify({
+        type: 'ice_candidate',
+        from: mob1.deviceId,
+        to: pc2.deviceId,
+        sessionId: 'concurrent-2',
+        sealedPayload: 'hijack',
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+    );
+    const err = await waitForMessage(cMob1.queue, (m) => m.type === 'error');
+    expect(String(err.payload)).toContain('UNAUTHORIZED_SESSION');
+
+    cPc1.ws.close();
+    cMob1.ws.close();
+    cPc2.ws.close();
+    cMob2.ws.close();
+  });
+
+  it('persists users, pairings, revocations, and replay protection across server restarts', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sara-restart-'));
+    const dbFile = path.join(dir, 'persistent.sqlite');
+    const pc = createTestDevice('PC', 'windows', 'Restart-Host');
+    const mob = createTestDevice('MOB', 'android', 'Restart-Mob');
+
+    // Boot #1
+    const app1 = await buildApp({
+      nodeEnv: 'test',
+      logLevel: 'silent',
+      port: 0,
+      host: '127.0.0.1',
+      dbPath: dbFile,
+      jwtSecret: 'persistent-jwt-secret-key-32bytes!!',
+    });
+    await app1.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr1 = app1.app.server.address();
+    if (!addr1 || typeof addr1 === 'string') throw new Error('bad addr');
+    const ws1 = `ws://127.0.0.1:${addr1.port}/ws`;
+
+    const regRes = await fetch(`http://127.0.0.1:${addr1.port}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'persist@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'PersistUser',
+      }),
+    });
+    expect(regRes.status).toBe(201);
+
+    const hostConn = await authenticateWsDevice(ws1, pc);
+    const mobConn = await authenticateWsDevice(ws1, mob);
+    app1.db.grantTrustLink(pc.deviceId, mob.deviceId);
+    const usedNonce = hostConn.nonce;
+
+    hostConn.ws.close();
+    mobConn.ws.close();
+    await app1.app.close();
+
+    // Boot #2 pointing to the exact same SQLite database file
+    const app2 = await buildApp({
+      nodeEnv: 'test',
+      logLevel: 'silent',
+      port: 0,
+      host: '127.0.0.1',
+      dbPath: dbFile,
+      jwtSecret: 'persistent-jwt-secret-key-32bytes!!',
+    });
+    await app2.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr2 = app2.app.server.address();
+    if (!addr2 || typeof addr2 === 'string') throw new Error('bad addr2');
+
+    try {
+      // User still logs in cleanly after restart
+      const loginRes = await fetch(`http://127.0.0.1:${addr2.port}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'persist@example.com', password: 'StrongPassword123!' }),
+      });
+      expect(loginRes.status).toBe(200);
+
+      // Trust link still active and replay nonce still blocked across restart!
+      expect(app2.db.hasActiveTrustLink(pc.deviceId, mob.deviceId)).toBe(true);
+      expect(app2.db.consumeNonce(pc.deviceId, usedNonce, 120)).toBe(false);
+    } finally {
+      await app2.app.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

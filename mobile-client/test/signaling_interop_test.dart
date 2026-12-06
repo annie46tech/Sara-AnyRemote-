@@ -1,0 +1,94 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:anyremote_mobile/core/crypto/base_codecs.dart';
+import 'package:anyremote_mobile/core/crypto/device_identity.dart';
+import 'package:anyremote_mobile/core/protocol/signaling_messages.dart';
+
+void main() {
+  test('DeviceIdentity Crockford ID matches Sara signaling server vector', () async {
+    final pub = Uint8List.fromList(List<int>.generate(32, (i) => i));
+    final pcId = await DeviceIdentity.deriveDeviceId(pub, prefix: 'PC');
+    final mobId = await DeviceIdentity.deriveDeviceId(pub, prefix: 'MOB');
+
+    expect(pcId, 'PC-CC6W-TAB6');
+    expect(mobId, 'MOB-CC6W-TAB6');
+  });
+
+  test('SignalingEnvelope completes Sara register -> auth_challenge -> auth_response -> auth_ok WebSocket flow', () async {
+    final mobileId = await DeviceIdentity.generate(prefix: 'MOB');
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    server.transform(WebSocketTransformer()).listen((WebSocket ws) async {
+      await for (final raw in ws) {
+        final msg = SignalingEnvelope.fromJson(jsonDecode(raw as String) as Map<String, dynamic>);
+        if (msg.type == 'register') {
+          expect(msg.fromDeviceId, mobileId.deviceId);
+          ws.add(jsonEncode(SignalingEnvelope(
+            type: 'auth_challenge',
+            nonce: 'sara-dart-nonce-1',
+            timestampUnix: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+          ).toJson()));
+        } else if (msg.type == 'auth_response') {
+          expect(msg.nonce, 'sara-dart-nonce-1');
+          final authString = 'auth|${mobileId.deviceId}|${msg.nonce}|${msg.timestampUnix}';
+          final verified = await DeviceIdentity.verify(
+            ed25519PublicKey: mobileId.ed25519PublicKey,
+            message: utf8.encode(authString),
+            signature: fromBase64Url(msg.signatureBase64Url!),
+          );
+          expect(verified, isTrue);
+
+          ws.add(jsonEncode(SignalingEnvelope(
+            type: 'auth_ok',
+            toDeviceId: mobileId.deviceId,
+            iceServers: const [],
+            timestampUnix: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+          ).toJson()));
+        }
+      }
+    });
+
+    final client = await WebSocket.connect('ws://127.0.0.1:${server.port}/ws');
+    addTearDown(() => client.close());
+
+    final authOkFuture = client.firstWhere((raw) {
+      final env = SignalingEnvelope.fromJson(jsonDecode(raw as String) as Map<String, dynamic>);
+      if (env.type == 'auth_challenge') {
+        final ts = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+        mobileId.signBase64Url('auth|${mobileId.deviceId}|${env.nonce}|$ts').then((sig) {
+          client.add(jsonEncode(SignalingEnvelope(
+            type: 'auth_response',
+            fromDeviceId: mobileId.deviceId,
+            nonce: env.nonce,
+            signatureBase64Url: sig,
+            timestampUnix: ts,
+          ).toJson()));
+        });
+        return false;
+      }
+      return env.type == 'auth_ok';
+    });
+
+    client.add(jsonEncode(SignalingEnvelope(
+      type: 'register',
+      fromDeviceId: mobileId.deviceId,
+      plainPayloadJson: jsonEncode({
+        'deviceId': mobileId.deviceId,
+        'deviceName': 'Flutter-Test-Phone',
+        'platform': 'android',
+        'ed25519Pub': mobileId.ed25519PubB64Url,
+        'x25519Pub': mobileId.x25519PubB64Url,
+      }),
+      timestampUnix: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+    ).toJson()));
+
+    final authOkRaw = await authOkFuture.timeout(const Duration(seconds: 5));
+    final authOk = SignalingEnvelope.fromJson(jsonDecode(authOkRaw as String) as Map<String, dynamic>);
+    expect(authOk.type, 'auth_ok');
+    expect(authOk.toDeviceId, mobileId.deviceId);
+  });
+}
