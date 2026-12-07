@@ -1,0 +1,22 @@
+# Sara (AnyRemote) — Phase 10 Production & Local Security Verification Audit
+
+**Phase:** 10 — Authorized Infrastructure Provisioning & Controlled External Pilot  
+**Verdict Scope:** **Local & Automated Security Controls Verified (`PASS`)** | **Live Public VPS Endpoint Verification: `Blocked / Not Tested` (No paid VPS provisioned)**
+
+---
+
+## 1. Security Control Verification Matrix
+
+| Security Control | Phase 10 Verification Method | Observed Result |
+| :--- | :--- | :--- |
+| **Invite-Only Registration Default** | [signaling.test.ts](file:///G:/Anydesk/signaling-server/test/signaling.test.ts) + [env.ts](file:///G:/Anydesk/signaling-server/src/config/env.ts) | **PASS** — Default `SARA_REGISTRATION_MODE=invite_only` rejects public signups (`403 INVITE_REQUIRED`); enforces single-use, email matching, expiry, and revocation. |
+| **Operator Endpoint Authorization** | [signaling.test.ts](file:///G:/Anydesk/signaling-server/test/signaling.test.ts) (`health.ts`, `invites.ts`, `auth.ts`) | **PASS** — `/api/v1/metrics` and `/api/v1/audit-logs` reject regular users (`403`); `/api/v1/beta-invites` rejects testers (`403`); `/api/v1/admin/users/:userId/revoke` strictly enforces `role === 'admin'` (`403` for testers/non-admins) and blocks self-revocation (`400`). |
+| **Operator Account & Device Revocation** | `POST /api/v1/admin/users/:userId/revoke` + `POST /api/v1/devices/:deviceId/revoke` + [reliability_drill.mjs](file:///G:/Anydesk/browser-client/e2e/reliability_drill.mjs) | **PASS** — Immediately closes active WebSockets with `4003`, revokes refresh tokens & trust links, terminates sessions in SQLite, blocks login (`401`) and device re-registration (`403`). |
+| **Self-Service Account Deletion & Data Export** | `GET /api/v1/auth/export` + `DELETE /api/v1/auth/account` | **PASS** — Export excludes `passwordHash` & refresh tokens; deletion verifies password (`403` wrong password), scrubs PII/device names, cuts off live WS (`4003`), blocks login & refresh (`401`). |
+| **TURN Ephemeral HMAC-SHA1 Expiry** | [signaling.test.ts](file:///G:/Anydesk/signaling-server/test/signaling.test.ts) (`IceConfigProvider`) | **PASS (Logic / Unit)** — Mints bounded TTL credentials (`expiryUnix = issuedAt + ttlSeconds`), hides shared secret from clients, invalidates deterministically after expiry. *(Live Coturn node: **Not Tested**.)* |
+| **Secret & Log Redaction** | Fastify `redact` + `GET /api/v1/audit-logs` assertion in [signaling.test.ts](file:///G:/Anydesk/signaling-server/test/signaling.test.ts) | **PASS** — Verified `/api/v1/audit-logs` response contains zero passwords, `passwordHash`, JWT secret, refresh tokens, invite secrets, or `turnSharedSecret`. |
+| **Restrictive DB & Backup File Permissions** | [backup-sqlite.sh](file:///G:/Anydesk/infra/scripts/backup-sqlite.sh) + [restore-sqlite.sh](file:///G:/Anydesk/infra/scripts/restore-sqlite.sh) | **Template Verified** — Scripts enforce `chmod 700` backup dir and `chmod 600` SQLite snapshots. *(Remote VPS runtime file permissions: **Blocked / Not Deployed**.)* |
+| **Firewall & Internal Port Isolation** | [setup-ufw-firewall.sh](file:///G:/Anydesk/infra/scripts/setup-ufw-firewall.sh) + [docker-compose.yml](file:///G:/Anydesk/infra/docker-compose.yml) | **Template Verified** — Binds `sara-signaling` strictly to `127.0.0.1:8787`, `ufw deny 8787/tcp`, allows only SSH/HTTP/HTTPS/STUN/TURN/TURNS/RTP UDP range. *(Live VPS `ufw status`: **Blocked / Not Deployed**.)* |
+| **Rate Limits & WebSocket Origin (CSWSH) Guard** | [signaling.test.ts](file:///G:/Anydesk/signaling-server/test/signaling.test.ts) | **PASS** — HTTP & WS rate limit rejections + disallowed browser `Origin` upgrade rejections (`403`/`4003`) pass. |
+| **HTTPS/WSS Enforcement (`production`/`staging`)** | `browser-client` Vitest + `mobile-client` `flutter test` (`ConnectivityProfile`) + Vercel `website` | **PASS** — Clients block insecure `http://` / `ws://` for non-localhost/non-LAN endpoints; Vercel static site serves TLS cleanly (`HTTP 200`). *(Deployed custom-domain Caddy TLS headers: **Blocked / Not Deployed**.)* |
+| **Emergency Disconnect & `ReleaseAllInputs()`** | `host-windows` xUnit (`25/25`) + [real_windows_browser_e2e.mjs](file:///G:/Anydesk/browser-client/e2e/real_windows_browser_e2e.mjs) + [reliability_drill.mjs](file:///G:/Anydesk/browser-client/e2e/reliability_drill.mjs) | **PASS** — Blur, page reload (`pagehide`), and clean disconnect all invoke `ReleaseAllInputs()` resulting in `ActiveKeys=0 ActiveButtons=None`. |
