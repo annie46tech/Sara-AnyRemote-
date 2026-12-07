@@ -27,6 +27,7 @@ Thumbs.db
 *.msi
 *.apk
 *.aab
+dist-release/
 
 # .NET Build & Publish Artifacts
 host-windows/**/bin/
