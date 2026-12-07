@@ -4,7 +4,11 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>AnyRemote.TrayApp</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\anyremote.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\anyremote.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnyRemote.Core\AnyRemote.Core.csproj" />
     <ProjectReference Include="..\AnyRemote.Capture\AnyRemote.Capture.csproj" />

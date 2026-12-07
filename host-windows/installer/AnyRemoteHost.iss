@@ -38,6 +38,7 @@ CloseApplications=force
 RestartApplications=no
 UninstallDisplayIcon={app}\AnyRemote.TrayApp.exe
 UninstallDisplayName=AnyRemote Host ({#AppVersion})
+SetupIconFile=..\src\AnyRemote.TrayApp\Assets\anyremote.ico
 #ifdef SignToolCommand
 SignTool=signtool_custom
 SignedUninstaller=yes
