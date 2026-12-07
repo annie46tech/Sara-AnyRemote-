@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedPanel } from './RoundedPanel';
 import { useMotionPreferences } from '../../context/MotionContext';
 
 export type ConnectivityMode = 'lan' | 'p2p' | 'turn';
@@ -112,9 +112,9 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
       <group ref={groupRef}>
         {/* Windows Host Node */}
         <group position={NODE_POSITIONS.host}>
-          <RoundedBox args={[0.75, 0.55, 0.32]} radius={0.05}>
+          <RoundedPanel args={[0.75, 0.55, 0.32]} radius={0.05}>
             <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
-          </RoundedBox>
+          </RoundedPanel>
           <mesh position={[0, 0, 0.17]}>
             <planeGeometry args={[0.62, 0.42]} />
             <meshStandardMaterial color="#0284c7" emissive="#38bdf8" emissiveIntensity={0.65} />
@@ -123,9 +123,9 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
 
         {/* Android Client Node */}
         <group position={NODE_POSITIONS.android}>
-          <RoundedBox args={[0.38, 0.68, 0.12]} radius={0.05}>
+          <RoundedPanel args={[0.38, 0.68, 0.12]} radius={0.05}>
             <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.25} />
-          </RoundedBox>
+          </RoundedPanel>
           <mesh position={[0, 0, 0.065]}>
             <planeGeometry args={[0.3, 0.56]} />
             <meshStandardMaterial color="#0ea5e9" emissive="#38bdf8" emissiveIntensity={0.65} />
@@ -134,9 +134,9 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
 
         {/* Browser Client Node */}
         <group position={NODE_POSITIONS.browser}>
-          <RoundedBox args={[0.64, 0.44, 0.16]} radius={0.05}>
+          <RoundedPanel args={[0.64, 0.44, 0.16]} radius={0.05}>
             <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
-          </RoundedBox>
+          </RoundedPanel>
           <mesh position={[0, 0, 0.085]}>
             <planeGeometry args={[0.52, 0.32]} />
             <meshStandardMaterial color="#334155" emissive="#38bdf8" emissiveIntensity={0.45} />

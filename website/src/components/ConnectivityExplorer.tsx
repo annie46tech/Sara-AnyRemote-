@@ -143,10 +143,47 @@ export const ConnectivityExplorer: React.FC = () => {
             <LazyConnectivityNetwork3D mode={mode} />
           </SceneCanvas>
 
-          {/* Top-left subtle node legend */}
-          <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-1.5">
-            <span className="rounded-md border border-slate-700/80 bg-slate-950/75 px-2 py-0.5 font-mono text-[10px] text-slate-300 backdrop-blur">
+          {/* Spatial 3D Node Callouts */}
+          <div className="pointer-events-none absolute inset-0 hidden p-3.5 sm:block">
+            <span className="inline-block rounded-md border border-slate-700/80 bg-slate-950/75 px-2 py-0.5 font-mono text-[10px] text-slate-300 backdrop-blur">
               6 Live Nodes • Mode: {activeInfo.title}
+            </span>
+
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 rounded border border-sky-500/35 bg-slate-950/80 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+              Windows Host
+            </span>
+            <span
+              className={`absolute left-1/2 top-4 -translate-x-1/2 rounded border px-2 py-0.5 font-mono text-[10px] ${
+                mode === 'lan'
+                  ? 'border-slate-800 bg-slate-950/70 text-slate-500'
+                  : 'border-indigo-400/40 bg-slate-950/85 text-indigo-300'
+              }`}
+            >
+              Signaling Server (WSS)
+            </span>
+            <span
+              className={`absolute left-1/2 top-[44%] -translate-x-1/2 rounded border px-2 py-0.5 font-mono text-[10px] ${
+                mode === 'p2p'
+                  ? 'border-sky-400/50 bg-slate-950/85 text-sky-300'
+                  : 'border-slate-800 bg-slate-950/70 text-slate-500'
+              }`}
+            >
+              STUN
+            </span>
+            <span
+              className={`absolute bottom-4 left-1/2 -translate-x-1/2 rounded border px-2 py-0.5 font-mono text-[10px] ${
+                mode === 'turn'
+                  ? 'border-amber-400/60 bg-slate-950/90 text-amber-300'
+                  : 'border-slate-800 bg-slate-950/70 text-slate-500'
+              }`}
+            >
+              TURN Relay (Fallback)
+            </span>
+            <span className="absolute right-4 top-1/3 rounded border border-sky-500/35 bg-slate-950/80 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+              Android Client
+            </span>
+            <span className="absolute bottom-1/4 right-4 rounded border border-slate-700 bg-slate-950/80 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+              Browser Client
             </span>
           </div>
         </div>

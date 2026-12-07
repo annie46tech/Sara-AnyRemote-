@@ -11,7 +11,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei'],
+          'vendor-three': ['three'],
+          'vendor-r3f': ['@react-three/fiber'],
           'vendor-motion': ['framer-motion', 'gsap'],
         },
       },

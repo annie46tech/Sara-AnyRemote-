@@ -39,7 +39,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
       className={compact ? 'section-shell py-20' : 'section-shell py-14 lg:py-20'}
     >
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-3xl">
+        <div className="max-w-2xl lg:max-w-xl">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
             Manifest-Driven Download Center
           </span>
@@ -67,7 +67,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
 
         {/* Channel Switcher: Beta / RC / Stable */}
         <div
-          className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+          className="inline-flex shrink-0 flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
           role="tablist"
           aria-label="Release channels"
         >
@@ -80,7 +80,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveChannel(ch)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
                   active
                     ? 'bg-sky-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'

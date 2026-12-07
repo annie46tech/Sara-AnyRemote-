@@ -132,7 +132,13 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     expect(normalized.artifacts[0].status).toBe('coming_soon');
     expect(normalized.artifacts[0].downloadUrl).toBeNull();
 
+    // Malformed / empty manifests gracefully fall back to preserved static artifacts
+    expect(normalizeManifest(null).artifacts.length).toBeGreaterThanOrEqual(3);
+    expect(normalizeManifest({ artifacts: [] }).artifacts.length).toBeGreaterThanOrEqual(3);
+
     renderAt('/downloads');
+    expect(screen.getByText(/^win-x64$/i)).toBeInTheDocument();
+    expect(screen.getByText(/\(code 4\)/i)).toBeInTheDocument();
     const comingSoonLinks = screen.getAllByText(/Coming Soon — Notify Me/i);
     expect(comingSoonLinks.length).toBeGreaterThanOrEqual(2);
   });

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedPanel } from './RoundedPanel';
 import { useMotionPreferences } from '../../context/MotionContext';
 
 function useScreenTexture(url: string): THREE.Texture | null {
@@ -144,15 +144,15 @@ export const HeroDevicesScene: React.FC = () => {
         <pointsMaterial size={0.032} color="#38bdf8" transparent opacity={0.55} sizeAttenuation />
       </points>
 
-      <group ref={rigRef} scale={isCompact ? 0.76 : 1} position={[isCompact ? -0.15 : -0.25, 0.08, 0]}>
+      <group ref={rigRef} scale={isCompact ? 0.68 : 1} position={[isCompact ? -0.18 : -0.25, 0.08, 0]}>
         {/* Windows Workstation Monitor */}
         <group position={[-0.75, 0.1, -0.15]} rotation={[0, 0.18, 0]}>
-          <RoundedBox args={[3.1, 1.88, 0.1]} radius={0.05} smoothness={3}>
+          <RoundedPanel args={[3.1, 1.88, 0.1]} radius={0.05}>
             <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.28} />
-          </RoundedBox>
-          <RoundedBox args={[3.14, 1.92, 0.04]} radius={0.05} smoothness={3} position={[0, 0, -0.04]}>
+          </RoundedPanel>
+          <RoundedPanel args={[3.14, 1.92, 0.04]} radius={0.05} position={[0, 0, -0.04]}>
             <meshStandardMaterial color="#94a3b8" metalness={0.92} roughness={0.22} />
-          </RoundedBox>
+          </RoundedPanel>
 
           {/* Desktop Display Panel */}
           <mesh position={[0, 0, 0.056]}>
@@ -169,19 +169,19 @@ export const HeroDevicesScene: React.FC = () => {
             <boxGeometry args={[0.24, 0.56, 0.08]} />
             <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.25} />
           </mesh>
-          <RoundedBox args={[1.25, 0.07, 0.62]} radius={0.02} position={[0, -1.42, 0.08]}>
+          <RoundedPanel args={[1.25, 0.07, 0.62]} radius={0.02} position={[0, -1.42, 0.08]}>
             <meshStandardMaterial color="#64748b" metalness={0.9} roughness={0.24} />
-          </RoundedBox>
+          </RoundedPanel>
         </group>
 
         {/* Floating Android Smartphone */}
         <group ref={phoneRef} position={[1.75, -0.15, 0.55]} rotation={[0.04, -0.38, -0.03]}>
-          <RoundedBox args={[0.92, 1.82, 0.09]} radius={0.09} smoothness={3}>
+          <RoundedPanel args={[0.92, 1.82, 0.09]} radius={0.09}>
             <meshStandardMaterial color="#0f172a" metalness={0.78} roughness={0.22} />
-          </RoundedBox>
-          <RoundedBox args={[0.95, 1.85, 0.05]} radius={0.09} smoothness={3} position={[0, 0, -0.025]}>
+          </RoundedPanel>
+          <RoundedPanel args={[0.95, 1.85, 0.05]} radius={0.09} position={[0, 0, -0.025]}>
             <meshStandardMaterial color="#cbd5e1" metalness={0.92} roughness={0.2} />
-          </RoundedBox>
+          </RoundedPanel>
 
           <mesh position={[0, 0, 0.049]}>
             <planeGeometry args={[0.82, 1.68]} />
