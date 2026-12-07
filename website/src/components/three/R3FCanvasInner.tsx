@@ -18,7 +18,7 @@ const R3FCanvasInner: React.FC<R3FCanvasInnerProps> = ({
 }) => {
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={[1, 2]}
       frameloop={frameloop}
       camera={{ position: cameraPosition, fov, near: 0.1, far: 60 }}
       gl={{

@@ -26,6 +26,7 @@ import { ConnectivityExplorer } from '../components/ConnectivityExplorer';
 import { FeaturesShowcase } from '../components/FeaturesShowcase';
 import { DownloadCenterSection } from '../components/DownloadCenterSection';
 import { FOUNDER_PROFILE, JASKI_PROJECTS, SARA_FULL_NAME } from '../data/ecosystem';
+import { ShowcasePreviewFrame } from '../components/ShowcasePreviewFrame';
 import { useMotionPreferences } from '../context/MotionContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -79,18 +80,24 @@ const TIMELINE_STEPS = [
 const VERIFIED_SHOWCASE = [
   {
     src: '/screenshots/release_conn_desktop.png',
+    orientation: 'portrait' as const,
+    badge: '1728×1080 · 22 FPS',
     title: 'Live Connection Preview & Session Stats',
     caption:
       'Verified LAN test session (emulator to Windows host): 1728×1080 stream, 22 FPS, 2.0 Mbps, 2 ms RTT, DTLS-SRTP + Ed25519.',
   },
   {
     src: '/screenshots/release_fullscreen_notepad.png',
+    orientation: 'landscape' as const,
+    badge: 'Fullscreen HUD',
     title: 'Fullscreen Desktop & Telemetry Overlay',
     caption:
       'Landscape remote desktop stream showing live host resolution, FPS, RTT indicator, and floating touch action controls.',
   },
   {
     src: '/screenshots/release_home_paired.png',
+    orientation: 'landscape' as const,
+    badge: 'Paired Host',
     title: 'Paired PC Discovery & Identity Cards',
     caption: 'Discovered Windows host card showing device ID, pairing badge, and one-tap Connect flow.',
   },
@@ -455,14 +462,13 @@ export const HomePage: React.FC = () => {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {VERIFIED_SHOWCASE.map((shot) => (
             <figure key={shot.src} className="gsap-reveal luxury-card flex flex-col overflow-hidden p-4">
-              <div className="sara-canvas-stage flex h-56 items-center justify-center overflow-hidden rounded-2xl p-3">
-                <img
-                  src={shot.src}
-                  alt={shot.title}
-                  className="max-h-full max-w-full rounded-xl object-contain shadow-lg ring-1 ring-slate-900/10 dark:ring-white/15"
-                  loading="lazy"
-                />
-              </div>
+              <ShowcasePreviewFrame
+                src={shot.src}
+                alt={shot.title}
+                orientation={shot.orientation}
+                badge={shot.badge}
+                caption={shot.caption}
+              />
               <figcaption className="mt-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">{shot.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">

@@ -123,7 +123,7 @@ export const ConnectivityExplorer: React.FC = () => {
                   <motion.span
                     layoutId={effectiveReducedMotion ? undefined : 'connectivity-pill'}
                     transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                    className="btn-luxury absolute inset-0 rounded-full"
+                    className="btn-luxury !absolute inset-0 rounded-full"
                   />
                 )}
                 <span className="relative z-10">{item.title}</span>
@@ -151,22 +151,208 @@ export const ConnectivityExplorer: React.FC = () => {
             </span>
           </div>
 
-          <div className="sara-canvas-stage relative h-[360px]">
-            <SceneCanvas
-              ariaLabel="Interactive 3D topology graph showing Windows Host, Android Client, Browser Client, Signaling Server, STUN, and TURN Relay"
-              cameraPosition={[0, 0.08, 5.45]}
-              fallback={
-                <DeviceFallbackView
-                  mode="connectivity"
-                  activeMode={mode}
-                  reasonLabel={
-                    effectiveReducedMotion ? 'Reduced motion active' : 'WebGL compatibility mode'
-                  }
-                />
-              }
+          <div className="sara-canvas-stage relative h-[380px] overflow-hidden">
+            {/* Ambient WebGL 3D depth backdrop */}
+            <div className="pointer-events-none absolute inset-0 opacity-85">
+              <SceneCanvas
+                ariaLabel="Interactive 3D topology graph showing Windows Host, Android Client, Browser Client, Signaling Server, STUN, and TURN Relay"
+                cameraPosition={[0, 0.08, 5.45]}
+                fallback={
+                  <DeviceFallbackView
+                    mode="connectivity"
+                    activeMode={mode}
+                    reasonLabel={
+                      effectiveReducedMotion ? 'Reduced motion active' : 'WebGL compatibility mode'
+                    }
+                  />
+                }
+              >
+                <LazyConnectivityNetwork3D mode={mode} isDark={isDark} />
+              </SceneCanvas>
+            </div>
+
+            {/* Razor-Sharp Vector SVG Conduits + Animated Flow Packets */}
+            <svg
+              viewBox="0 0 800 380"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             >
-              <LazyConnectivityNetwork3D mode={mode} isDark={isDark} />
-            </SceneCanvas>
+              {/* Signaling Paths */}
+              <path
+                d="M 148 190 Q 250 75 400 72"
+                fill="none"
+                stroke={mode === 'lan' ? (isDark ? '#334155' : '#cbd5e1') : '#6366f1'}
+                strokeWidth={mode === 'lan' ? '1.8' : '2.8'}
+                strokeDasharray={mode === 'lan' ? '5 6' : undefined}
+              />
+              <path
+                d="M 400 72 Q 550 75 652 108"
+                fill="none"
+                stroke={mode === 'lan' ? (isDark ? '#334155' : '#cbd5e1') : '#6366f1'}
+                strokeWidth={mode === 'lan' ? '1.8' : '2.8'}
+                strokeDasharray={mode === 'lan' ? '5 6' : undefined}
+              />
+
+              {/* Direct LAN Conduits */}
+              <path
+                d="M 148 190 Q 400 125 652 108"
+                fill="none"
+                stroke={mode === 'lan' ? '#10b981' : isDark ? '#1e293b' : '#cbd5e1'}
+                strokeWidth={mode === 'lan' ? '3.5' : '1.5'}
+              />
+              <path
+                d="M 148 190 Q 400 240 652 278"
+                fill="none"
+                stroke={mode === 'lan' ? '#10b981' : isDark ? '#1e293b' : '#cbd5e1'}
+                strokeWidth={mode === 'lan' ? '2.5' : '1.5'}
+                opacity={mode === 'lan' ? 0.78 : 0.6}
+              />
+
+              {/* STUN Direct P2P Path */}
+              <path
+                d="M 148 190 L 400 190 L 652 108"
+                fill="none"
+                stroke={mode === 'p2p' ? '#4f6ef7' : isDark ? '#1e293b' : '#cbd5e1'}
+                strokeWidth={mode === 'p2p' ? '3.5' : '1.5'}
+              />
+
+              {/* TURN Relay Fallback Path */}
+              <path
+                d="M 148 190 Q 250 305 400 308 Q 550 305 652 108"
+                fill="none"
+                stroke={mode === 'turn' ? '#f59e0b' : isDark ? '#1e293b' : '#cbd5e1'}
+                strokeWidth={mode === 'turn' ? '3.5' : '1.5'}
+              />
+
+              {/* Live SVG Flow Pulse Dot along active primary route */}
+              {!effectiveReducedMotion && (
+                <circle
+                  r="6"
+                  fill={mode === 'lan' ? '#10b981' : mode === 'p2p' ? '#4f6ef7' : '#f59e0b'}
+                >
+                  <animateMotion
+                    dur="2.2s"
+                    repeatCount="indefinite"
+                    path={
+                      mode === 'lan'
+                        ? 'M 148 190 Q 400 125 652 108'
+                        : mode === 'p2p'
+                          ? 'M 148 190 L 400 190 L 652 108'
+                          : 'M 148 190 Q 250 305 400 308 Q 550 305 652 108'
+                    }
+                  />
+                </circle>
+              )}
+            </svg>
+
+            {/* Razor-Sharp Glassmorphic Topology Node Cards */}
+            <div className="pointer-events-none relative z-20 h-full w-full">
+              {/* Windows Host */}
+              <div className="absolute top-1/2 left-[4%] -translate-y-1/2 sm:left-[6%]">
+                <div className="rounded-2xl border border-[#4f6ef7]/35 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur dark:border-sky-400/40 dark:bg-slate-900/95">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#4f6ef7] to-[#06b6d4] text-white">
+                      <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-900 sm:text-xs dark:text-white">
+                        Windows Host
+                      </div>
+                      <div className="font-mono text-[9px] text-[#4f6ef7] dark:text-sky-300">
+                        H.264 AMF
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signaling (WSS) */}
+              <div className="absolute top-[10%] left-1/2 -translate-x-1/2">
+                <div
+                  className={`sara-float-1 rounded-full border px-3 py-1.5 shadow-md backdrop-blur transition-all ${
+                    mode !== 'lan'
+                      ? 'border-[#4f6ef7]/50 bg-white/95 text-slate-900 dark:border-indigo-400/60 dark:bg-slate-900/95 dark:text-white'
+                      : 'border-slate-900/10 bg-white/80 text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                    <Server className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
+                    <span>Signaling (WSS)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* STUN */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                <div
+                  className={`sara-float-2 rounded-full border px-3.5 py-1.5 shadow-md backdrop-blur transition-all ${
+                    mode === 'p2p'
+                      ? 'border-[#4f6ef7]/60 bg-white/95 text-slate-900 ring-2 ring-[#4f6ef7]/20 dark:border-sky-400/60 dark:bg-slate-900/95 dark:text-white'
+                      : 'border-slate-900/10 bg-white/80 text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                    <Radio className="h-3.5 w-3.5 text-[#06b6d4]" aria-hidden="true" />
+                    <span>STUN NAT</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* TURN Relay */}
+              <div className="absolute bottom-[10%] left-1/2 -translate-x-1/2">
+                <div
+                  className={`sara-float-3 rounded-full border px-3.5 py-1.5 shadow-md backdrop-blur transition-all ${
+                    mode === 'turn'
+                      ? 'border-amber-500/60 bg-white/95 text-slate-900 ring-2 ring-amber-500/20 dark:border-amber-400/60 dark:bg-slate-900/95 dark:text-white'
+                      : 'border-slate-900/10 bg-white/80 text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                    <Shield className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                    <span>TURN Fallback</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Android Client */}
+              <div className="absolute top-[19%] right-[4%] sm:right-[6%]">
+                <div className="rounded-2xl border border-emerald-500/35 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur dark:border-emerald-400/40 dark:bg-slate-900/95">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white">
+                      <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-900 sm:text-xs dark:text-white">
+                        Android Client
+                      </div>
+                      <div className="font-mono text-[9px] text-emerald-600 dark:text-emerald-400">
+                        Flutter WebRTC
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Browser Client */}
+              <div className="absolute right-[4%] bottom-[17%] sm:right-[6%]">
+                <div className="rounded-2xl border border-[#7c3aed]/30 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur dark:border-violet-400/35 dark:bg-slate-900/95">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#4f6ef7] text-white">
+                      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-900 sm:text-xs dark:text-white">
+                        Browser Client
+                      </div>
+                      <div className="font-mono text-[9px] text-[#7c3aed] dark:text-violet-300">
+                        Zero-Install SPA
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

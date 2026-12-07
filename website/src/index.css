@@ -33,12 +33,14 @@
   color: transparent;
 }
 
-.btn-luxury {
-  position: relative;
-  overflow: hidden;
-  background: var(--sara-grad-accent);
-  box-shadow: 0 4px 18px rgba(79, 110, 247, 0.35);
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+@layer components {
+  .btn-luxury {
+    position: relative;
+    overflow: hidden;
+    background: var(--sara-grad-accent);
+    box-shadow: 0 4px 18px rgba(79, 110, 247, 0.35);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+  }
 }
 
 .btn-luxury::after {

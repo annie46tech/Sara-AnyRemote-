@@ -1,6 +1,7 @@
 import React from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Cpu, Fingerprint, ShieldAlert, Touchpad } from 'lucide-react';
+import { ShowcasePreviewFrame } from '../components/ShowcasePreviewFrame';
 
 const TAB_SECTIONS = [
   {
@@ -118,13 +119,19 @@ export const FeaturesPage: React.FC = () => {
               </div>
               <div className="lg:col-span-6">
                 <div className="surface-card overflow-hidden p-3">
-                  <div className="sara-canvas-stage flex items-center justify-center rounded-2xl p-4">
-                    <img
-                      src={tab.screenshot}
-                      alt={tab.screenshotAlt}
-                      className="max-h-[400px] w-auto max-w-full rounded-xl object-contain shadow-xl ring-1 ring-slate-900/10 dark:ring-white/15"
-                    />
-                  </div>
+                  <ShowcasePreviewFrame
+                    src={tab.screenshot}
+                    alt={tab.screenshotAlt}
+                    orientation={
+                      tab.screenshot.includes('release_home.png') ||
+                      tab.screenshot.includes('release_conn_desktop.png')
+                        ? 'portrait'
+                        : 'landscape'
+                    }
+                    badge={tab.label}
+                    caption={tab.summary}
+                    containerClassName="h-72 sm:h-80"
+                  />
                 </div>
               </div>
             </div>

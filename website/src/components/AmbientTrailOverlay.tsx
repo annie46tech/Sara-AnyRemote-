@@ -102,7 +102,7 @@ export const AmbientTrailOverlay: React.FC = () => {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-30 hidden md:block"
+      className="pointer-events-none fixed inset-0 z-0 hidden opacity-65 md:block"
     />
   );
 };

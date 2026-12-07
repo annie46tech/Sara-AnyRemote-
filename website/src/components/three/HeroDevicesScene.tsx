@@ -1,36 +1,111 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { RoundedPanel } from './RoundedPanel';
 import { useMotionPreferences } from '../../context/MotionContext';
 
-function useScreenTexture(url: string): THREE.Texture | null {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+function useMobileDeviceTexture(isDark: boolean): THREE.CanvasTexture | null {
+  const texture = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 1600;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
-  useEffect(() => {
-    let active = true;
-    const loader = new THREE.TextureLoader();
-    loader.load(
-      url,
-      (loaded) => {
-        if (!active) {
-          loaded.dispose();
-          return;
-        }
-        loaded.colorSpace = THREE.SRGBColorSpace;
-        loaded.anisotropy = 4;
-        setTexture(loaded);
-      },
-      undefined,
-      () => {
-        // Ignore decode errors gracefully
-      }
-    );
+    const bg = ctx.createLinearGradient(0, 0, 720, 1600);
+    if (isDark) {
+      bg.addColorStop(0, '#091124');
+      bg.addColorStop(1, '#040914');
+    } else {
+      bg.addColorStop(0, '#f8faff');
+      bg.addColorStop(1, '#eef2ff');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 720, 1600);
 
-    return () => {
-      active = false;
-    };
-  }, [url]);
+    // Top notch status bar
+    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('SARA Mobile', 48, 86);
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('● LAN 2 ms', 515, 86);
+
+    // Live 16:9 Stream Window inside mobile app
+    ctx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+    ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(79, 110, 247, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(40, 140, 640, 390, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    const vidGrad = ctx.createLinearGradient(56, 156, 664, 514);
+    vidGrad.addColorStop(0, '#1e293b');
+    vidGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = vidGrad;
+    ctx.beginPath();
+    ctx.roundRect(56, 156, 608, 358, 18);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('ISHANPC · 1080p @ 60 FPS', 84, 214);
+    ctx.fillStyle = '#34d399';
+    ctx.font = '22px monospace';
+    ctx.fillText('H.264 AMF · DTLS-SRTP', 84, 256);
+
+    // Sparkline bars
+    for (let i = 0; i < 16; i++) {
+      const h = 38 + ((i * 23) % 90);
+      ctx.fillStyle = i > 12 ? '#34d399' : '#4f6ef7';
+      ctx.fillRect(84 + i * 34, 470 - h, 20, h);
+    }
+
+    // Telemetry Metric Cards
+    const metrics = [
+      ['TRANSPORT', 'Direct LAN Socket'],
+      ['BITRATE', '4.8 Mbps Adaptive'],
+      ['CRYPTO TRUST', 'Ed25519 + X25519 HPKE'],
+      ['TOUCH ENGINE', 'Dual DataChannel HID'],
+    ];
+    metrics.forEach(([label, val], idx) => {
+      const y = 576 + idx * 172;
+      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : '#ffffff';
+      ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(79, 110, 247, 0.16)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(40, y, 640, 142, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(label, 72, y + 50);
+      ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText(val, 72, y + 104);
+    });
+
+    // Bottom Fullscreen CTA
+    const btnGrad = ctx.createLinearGradient(40, 1310, 680, 1430);
+    btnGrad.addColorStop(0, '#4f6ef7');
+    btnGrad.addColorStop(1, '#06b6d4');
+    ctx.fillStyle = btnGrad;
+    ctx.beginPath();
+    ctx.roundRect(40, 1320, 640, 120, 60);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Enter Fullscreen Desktop', 360, 1392);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  }, [isDark]);
 
   useEffect(() => {
     return () => {
@@ -42,17 +117,18 @@ function useScreenTexture(url: string): THREE.Texture | null {
 }
 
 /**
- * Generates a crisp 16:9 (1024x576) procedural Windows desktop & Sara Host dashboard texture
- * so the 3D widescreen monitor stays razor-sharp without portrait aspect stretching.
+ * Generates a crisp 2K (2048x1152) procedural Windows desktop & Sara Host dashboard texture
+ * so the 3D widescreen monitor stays razor-sharp at Retina scale.
  */
 function useDesktopWorkstationTexture(isDark: boolean): THREE.CanvasTexture | null {
   const texture = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 576;
+    canvas.width = 2048;
+    canvas.height = 1152;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
+    ctx.scale(2, 2);
 
     // Theme-matched desktop wallpaper gradient
     const bg = ctx.createLinearGradient(0, 0, 1024, 576);
@@ -76,84 +152,84 @@ function useDesktopWorkstationTexture(isDark: boolean): THREE.CanvasTexture | nu
     ctx.fillRect(0, 0, 1024, 576);
 
     // Editor / Workspace App Window (left)
-    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(79, 110, 247, 0.22)';
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(79, 110, 247, 0.24)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(42, 42, 560, 444, 14);
+    ctx.roundRect(42, 42, 560, 444, 16);
     ctx.fill();
     ctx.stroke();
 
     // Window title bar
-    ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.9)' : 'rgba(241, 245, 249, 0.95)';
+    ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(241, 245, 249, 0.98)';
     ctx.beginPath();
-    ctx.roundRect(42, 42, 560, 38, [14, 14, 0, 0]);
+    ctx.roundRect(42, 42, 560, 42, [16, 16, 0, 0]);
     ctx.fill();
     ctx.fillStyle = isDark ? '#38bdf8' : '#4f6ef7';
-    ctx.font = 'bold 14px monospace';
-    ctx.fillText('SARA // HARDWARE ENCODER PIPELINE (DXGI + AMF)', 62, 66);
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('SARA // HARDWARE ENCODER PIPELINE (DXGI + AMF)', 62, 68);
 
     // Code / pipeline lines
     const lines = [
       'capture : Windows.Graphics.Capture (1920x1080 @ 60Hz)',
       'convert : ID3D11VideoProcessor BGRA -> NV12',
       'encode  : MediaFoundation H.264 LowLatencyVBR',
-      'crypto  : Ed25519 + X25519 HPKE (DTLS-SRTP Verified)',
-      'channel : control [SCTP Ordered] + mouse-move [Unreliable]',
+      'crypto  : Ed25519 + X25519 HPKE (DTLS-SRTP)',
+      'channel : control [SCTP] + mouse-move [Unordered]',
       'safety  : ReleaseAllInputs() watchdog armed',
-      'bitrate : 4.8 Mbps  |  loss: 0.0%  |  encode: 1.9 ms',
+      'bitrate : 4.8 Mbps  |  loss: 0.0%  |  1.9 ms',
     ];
     lines.forEach((line, idx) => {
-      ctx.fillStyle = idx >= 5 ? (isDark ? '#34d399' : '#059669') : (isDark ? '#cbd5e1' : '#334155');
-      ctx.font = '15px monospace';
-      ctx.fillText(line, 66, 122 + idx * 38);
+      ctx.fillStyle = idx >= 5 ? (isDark ? '#34d399' : '#059669') : isDark ? '#cbd5e1' : '#334155';
+      ctx.font = 'bold 15px monospace';
+      ctx.fillText(line, 64, 126 + idx * 38);
     });
 
     // Live telemetry sparkline bars inside workspace window
     for (let i = 0; i < 24; i++) {
-      const h = 22 + ((i * 19) % 44);
-      ctx.fillStyle = i > 18 ? (isDark ? '#34d399' : '#10b981') : (isDark ? '#38bdf8' : '#4f6ef7');
-      ctx.fillRect(66 + i * 21, 448 - h, 13, h);
+      const h = 24 + ((i * 19) % 44);
+      ctx.fillStyle = i > 18 ? (isDark ? '#34d399' : '#10b981') : isDark ? '#38bdf8' : '#4f6ef7';
+      ctx.fillRect(64 + i * 21, 452 - h, 14, h);
     }
 
     // Floating Sara Host Tray Panel (right)
-    ctx.fillStyle = isDark ? 'rgba(9, 20, 42, 0.95)' : 'rgba(255, 255, 255, 0.96)';
+    ctx.fillStyle = isDark ? 'rgba(9, 20, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)';
     ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.55)' : 'rgba(79, 110, 247, 0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(634, 72, 346, 386, 16);
+    ctx.roundRect(634, 72, 346, 386, 18);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = isDark ? '#ffffff' : '#0f172a';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Sara Host • ISHANPC', 662, 114);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('Sara Host • ISHANPC', 662, 116);
     ctx.fillStyle = isDark ? '#34d399' : '#059669';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('● LIVE STREAMING • DIRECT LAN', 662, 142);
+    ctx.fillText('● LIVE STREAMING • DIRECT LAN', 662, 144);
 
     const pills = [
       ['Peer Device', 'SM-A166P (Android 16)'],
       ['Transport', 'WebRTC DTLS-SRTP'],
       ['Resolution', '1920 × 1080  •  60 FPS'],
-      ['Session RTT', '2 ms  (AES-GCM + Ed25519)'],
+      ['Session RTT', '1.8 ms  (Ed25519)'],
     ];
     pills.forEach(([k, v], idx) => {
       const y = 172 + idx * 62;
-      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(241, 245, 249, 0.95)';
+      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(241, 245, 249, 0.98)';
       ctx.beginPath();
-      ctx.roundRect(660, y, 294, 48, 10);
+      ctx.roundRect(660, y, 294, 50, 12);
       ctx.fill();
       ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
-      ctx.font = '12px sans-serif';
-      ctx.fillText(k, 676, y + 19);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(k, 676, y + 20);
       ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
-      ctx.font = 'bold 14px monospace';
-      ctx.fillText(v, 676, y + 38);
+      ctx.font = 'bold 15px monospace';
+      ctx.fillText(v, 676, y + 40);
     });
 
     // Windows-style centered glass taskbar
-    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
     ctx.fillRect(0, 528, 1024, 48);
     ctx.fillStyle = isDark ? '#38bdf8' : '#4f6ef7';
     ctx.fillRect(460, 542, 20, 20);
@@ -164,7 +240,7 @@ function useDesktopWorkstationTexture(isDark: boolean): THREE.CanvasTexture | nu
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
   }, [isDark]);
@@ -187,8 +263,7 @@ export const HeroDevicesScene: React.FC<{ isDark?: boolean }> = ({ isDark = fals
   const isCompact = size.width < 640;
 
   const desktopTex = useDesktopWorkstationTexture(isDark);
-  // Real portrait (1080x2400) Android control screenshot matches 9:20 phone aspect ratio cleanly
-  const mobileTex = useScreenTexture('/screenshots/release_conn_desktop.png');
+  const mobileTex = useMobileDeviceTexture(isDark);
 
   const signalCurve = useMemo(
     () =>

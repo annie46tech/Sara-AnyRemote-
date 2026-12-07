@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SceneCanvas } from './three/SceneCanvas';
 import { type VignetteVariant } from './three/FeatureVignette3D';
+import { ShowcasePreviewFrame } from './ShowcasePreviewFrame';
 import { useTheme } from '../context/ThemeContext';
 
 const LazyFeatureVignette3D = lazy(() =>
@@ -28,7 +29,9 @@ interface FeatureBlock {
   vignette: VignetteVariant;
   metricBadge: string;
   previewImage?: string;
+  previewOrientation?: 'landscape' | 'portrait';
   previewAlt?: string;
+  bannerMetrics?: Array<{ label: string; value: string; tone?: 'emerald' | 'indigo' | 'cyan' }>;
 }
 
 const FEATURE_BLOCKS: FeatureBlock[] = [
@@ -47,6 +50,7 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     vignette: 'pipeline',
     metricBadge: 'H.264 / HEVC',
     previewImage: '/screenshots/release_fullscreen_notepad.png',
+    previewOrientation: 'landscape',
     previewAlt: 'Sara live H.264 remote desktop session stream',
   },
   {
@@ -63,8 +67,9 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Keyboard,
     vignette: 'pipeline',
     metricBadge: 'Dual DataChannels',
-    previewImage: '/screenshots/release_conn_desktop.png',
-    previewAlt: 'Sara Android mobile session telemetry and stream preset bar',
+    previewImage: '/screenshots/fullscreen_with_hud.png',
+    previewOrientation: 'landscape',
+    previewAlt: 'Sara floating touch HUD and shortcut bar over landscape remote desktop',
   },
   {
     id: 'cross-platform',
@@ -80,6 +85,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Layers,
     vignette: 'pipeline',
     metricBadge: 'Win · Android · Web',
+    bannerMetrics: [
+      { label: 'Windows Host', value: '.NET 10 · DXGI', tone: 'indigo' },
+      { label: 'Android Client', value: 'Flutter · API 36', tone: 'emerald' },
+      { label: 'Browser SPA', value: 'WebRTC H.264', tone: 'cyan' },
+    ],
   },
   {
     id: 'pairing',
@@ -95,6 +105,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Fingerprint,
     vignette: 'security',
     metricBadge: 'Ed25519 + HPKE',
+    bannerMetrics: [
+      { label: 'Envelope', value: 'RFC 9180 HPKE', tone: 'indigo' },
+      { label: 'SAS Match', value: '6-Digit Verify', tone: 'emerald' },
+      { label: 'Key Storage', value: 'DPAPI / Keystore', tone: 'cyan' },
+    ],
   },
   {
     id: 'low-latency',
@@ -110,6 +125,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Zap,
     vignette: 'diagnostics',
     metricBadge: '~1–2 ms LAN RTT',
+    bannerMetrics: [
+      { label: 'LAN RTT', value: '1–2 ms Direct', tone: 'emerald' },
+      { label: 'Encode Time', value: '1.9 ms GPU', tone: 'indigo' },
+      { label: 'Keyframe', value: 'PLI / FIR Fast', tone: 'cyan' },
+    ],
   },
   {
     id: 'reconnection',
@@ -125,6 +145,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: RefreshCw,
     vignette: 'diagnostics',
     metricBadge: 'ICE Restart + Failsafe',
+    bannerMetrics: [
+      { label: 'HID Safety', value: 'ReleaseAllInputs', tone: 'emerald' },
+      { label: 'Recovery', value: 'ICE Restart', tone: 'indigo' },
+      { label: 'Sweep', value: 'Heartbeat Guard', tone: 'cyan' },
+    ],
   },
   {
     id: 'diagnostics',
@@ -140,6 +165,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Activity,
     vignette: 'diagnostics',
     metricBadge: 'Zero-Secret HUD',
+    bannerMetrics: [
+      { label: 'Route', value: 'LAN / P2P / TURN', tone: 'emerald' },
+      { label: 'Stream', value: '1728×1080 · AMF', tone: 'indigo' },
+      { label: 'Privacy', value: 'Redacted Logs', tone: 'cyan' },
+    ],
   },
 ];
 
@@ -244,28 +274,59 @@ export const FeaturesShowcase: React.FC = () => {
 
           <div className="flex flex-1 flex-col justify-between p-6">
             <div>
-              <div className="sara-canvas-stage relative flex h-64 items-center justify-center overflow-hidden rounded-2xl p-3">
-                {activeFeature.previewImage ? (
-                  <img
-                    src={activeFeature.previewImage}
-                    alt={activeFeature.previewAlt ?? activeFeature.title}
-                    className="max-h-full max-w-full rounded-xl object-contain shadow-xl ring-1 ring-slate-900/10 dark:ring-white/15"
-                    loading="lazy"
-                  />
-                ) : (
-                  <SceneCanvas
-                    ariaLabel={`${activeFeature.title} 3D illustration`}
-                    cameraPosition={[0, 0, 3.6]}
-                    fallback={
-                      <div className="sara-canvas-stage flex h-full w-full items-center justify-center rounded-2xl text-[#4f6ef7] dark:text-sky-400">
-                        <ShieldCheck className="h-12 w-12" aria-hidden="true" />
-                      </div>
-                    }
-                  >
-                    <LazyFeatureVignette3D variant={activeFeature.vignette} isDark={isDark} />
-                  </SceneCanvas>
-                )}
-              </div>
+              {activeFeature.previewImage ? (
+                <ShowcasePreviewFrame
+                  src={activeFeature.previewImage}
+                  alt={activeFeature.previewAlt ?? activeFeature.title}
+                  orientation={activeFeature.previewOrientation ?? 'landscape'}
+                  badge={activeFeature.metricBadge}
+                  caption={activeFeature.description}
+                  containerClassName="h-64"
+                />
+              ) : (
+                <div className="sara-canvas-stage relative flex h-64 flex-col justify-between overflow-hidden rounded-2xl p-4">
+                  <div className="pointer-events-none absolute inset-0 opacity-90">
+                    <SceneCanvas
+                      ariaLabel={`${activeFeature.title} 3D illustration`}
+                      cameraPosition={[0, 0, 3.6]}
+                      fallback={
+                        <div className="sara-canvas-stage flex h-full w-full items-center justify-center rounded-2xl text-[#4f6ef7] dark:text-sky-400">
+                          <ShieldCheck className="h-12 w-12" aria-hidden="true" />
+                        </div>
+                      }
+                    >
+                      <LazyFeatureVignette3D variant={activeFeature.vignette} isDark={isDark} />
+                    </SceneCanvas>
+                  </div>
+
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="rounded-full border border-[#4f6ef7]/25 bg-white/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#4f6ef7] shadow-sm backdrop-blur dark:border-sky-400/30 dark:bg-slate-900/90 dark:text-sky-300">
+                      {activeFeature.eyebrow}
+                    </span>
+                    <span className="rounded-full border border-emerald-500/25 bg-white/90 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-700 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-emerald-300">
+                      {activeFeature.metricBadge}
+                    </span>
+                  </div>
+
+                  {activeFeature.bannerMetrics && (
+                    <div className="relative z-10 grid grid-cols-3 gap-2">
+                      {activeFeature.bannerMetrics.map((m) => (
+                        <div
+                          key={m.label}
+                          className="rounded-xl border border-slate-900/10 bg-white/90 px-2.5 py-2 shadow-sm backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/90"
+                        >
+                          <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                            {m.label}
+                          </div>
+                          <div className="mt-0.5 truncate font-mono text-[11px] font-bold text-slate-900 dark:text-white">
+                            {m.value}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <h3 className="mt-6 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
                 {activeFeature.title}
