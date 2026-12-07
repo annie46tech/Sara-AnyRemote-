@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ed25519 } from '@noble/curves/ed25519';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -38,6 +38,20 @@ function fromHex(hex: string): Uint8Array {
     out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
+}
+
+async function renderApp(initialEntries: string[]) {
+  const view = render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={initialEntries}>
+        <AppRoutes />
+      </MemoryRouter>
+    </AuthProvider>
+  );
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  return view;
 }
 
 describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
@@ -214,37 +228,19 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     await loadOrCreateBrowserIdentity();
     expect(window.localStorage.length).toBe(0);
 
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
-    );
+    await renderApp(['/login']);
     expect(screen.getByRole('heading', { name: /Sara Web Remote Console/i })).toBeInTheDocument();
     expect(window.localStorage.length).toBe(0);
 
     // Unauthenticated navigation to /dashboard redirects cleanly to /login
     vi.restoreAllMocks();
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
-    );
+    await renderApp(['/dashboard']);
     const headings = screen.getAllByRole('heading', { name: /Sara Web Remote Console/i });
     expect(headings.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('blocks insecure endpoint update inside Login UI environment panel', () => {
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
-    );
+  it('blocks insecure endpoint update inside Login UI environment panel', async () => {
+    await renderApp(['/login']);
 
     fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'ops@example.com' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass123!' } });
@@ -258,17 +254,11 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/https:\/\//i);
   });
 
-  it('rejects malformed WireCodec packets and prevents XSS execution in UI error output', () => {
+  it('rejects malformed WireCodec packets and prevents XSS execution in UI error output', async () => {
     expect(() => decodeWireMessage(new Uint8Array([0x01, 0x05]))).toThrow();
     expect(() => decodeWireMessage(new Uint8Array([0x99, 0x01, 0x00, 0x00]))).toThrow();
 
-    const { container } = render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
-    );
+    const { container } = await renderApp(['/login']);
     fireEvent.change(screen.getByLabelText(/Backend Environment/i), { target: { value: 'production' } });
     fireEvent.change(screen.getByLabelText(/API Base URL/i), {
       target: { value: 'http://evil.example/<img src=x onerror="window.__xss=1">' },
@@ -278,14 +268,8 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
   });
 
-  it('renders Beta Invite Code input on Create Account tab for private-beta access control', () => {
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
-    );
+  it('renders Beta Invite Code input on Create Account tab for private-beta access control', async () => {
+    await renderApp(['/login']);
     const regTab = screen.getByRole('tab', { name: /Create Account/i });
     fireEvent.mouseDown(regTab);
     fireEvent.click(regTab);

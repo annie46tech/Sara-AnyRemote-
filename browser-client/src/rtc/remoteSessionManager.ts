@@ -392,7 +392,7 @@ export class BrowserRemoteSessionManager {
               platform: 'web',
               ed25519Pub: this.identity.ed25519PubB64Url,
               x25519Pub: this.identity.x25519PubB64Url,
-              appVersion: '0.2.0-rc.1',
+              appVersion: '0.2.0-rc.2',
             }),
             timestamp: Math.floor(Date.now() / 1000),
           })
@@ -992,7 +992,7 @@ export function sendWsPairRequest(params: WsPairRequestParams): Promise<'approve
             platform: 'web',
             ed25519Pub: identity.ed25519PubB64Url,
             x25519Pub: identity.x25519PubB64Url,
-            appVersion: '0.2.0-rc.1',
+            appVersion: '0.2.0-rc.2',
           }),
           timestamp: Math.floor(Date.now() / 1000),
         })

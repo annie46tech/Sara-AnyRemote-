@@ -18,7 +18,7 @@ export const Footer: React.FC = () => {
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-              <span>Sara Portal • Release Candidate 0.2.0-rc.1</span>
+              <span>Sara Portal • Release Candidate 0.2.0-rc.2</span>
             </div>
           </div>
 

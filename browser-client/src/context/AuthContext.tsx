@@ -81,7 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         platform: 'web',
         ed25519Pub: id.ed25519PubB64Url,
         x25519Pub: id.x25519PubB64Url,
-        appVersion: '0.2.0-rc.1',
+        appVersion: '0.2.0-rc.2',
       });
     },
     []

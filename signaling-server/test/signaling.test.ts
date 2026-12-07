@@ -1170,7 +1170,7 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
         platform: pc.platform,
         ed25519Pub: pc.ed25519PubB64u,
         x25519Pub: pc.x25519PubB64u,
-        appVersion: '0.2.0-rc.1',
+        appVersion: '0.2.0-rc.2',
       }),
     });
     expect(devReg.status).toBe(201);
@@ -1352,7 +1352,7 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
         platform: pc.platform,
         ed25519Pub: pc.ed25519PubB64u,
         x25519Pub: pc.x25519PubB64u,
-        appVersion: '0.2.0-rc.1',
+        appVersion: '0.2.0-rc.2',
       }),
     });
     expect(devReg.status).toBe(201);

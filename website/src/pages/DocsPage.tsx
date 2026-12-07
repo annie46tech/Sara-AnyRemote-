@@ -35,9 +35,9 @@ const DOC_TOPICS = [
     title: '4. Verifying Release Checksums & Security / Privacy Limits',
     paragraphs: [
       'Always verify the SHA-256 digest before installing. Beta Windows RC binaries are currently unsigned (Authenticode: NotSigned) and withheld from public downloads until commercial signing completes.',
-      'Desktop video and mouse/keyboard inputs flow end-to-end inside DTLS-SRTP between paired devices. Beta limits: system audio forwarding is disabled in 0.2.0-rc.1, and physical Android phone Wi-Fi/WAN validation is pending.',
+      'Desktop video and mouse/keyboard inputs flow end-to-end inside DTLS-SRTP between paired devices. Beta limits: system audio forwarding is disabled in 0.2.0-rc.2, and same-subnet Wi-Fi physical Android video validation is pending (USB-ADB pairing, DTLS-SRTP & lifecycle verified on Android 16).',
     ],
-    code: 'Get-FileHash .\\AnyRemote-Host-Setup-0.2.0-rc.1.exe -Algorithm SHA256',
+    code: 'Get-FileHash .\\AnyRemote-Host-Setup-0.2.0-rc.2.exe -Algorithm SHA256',
   },
 ];
 
@@ -54,7 +54,7 @@ export const DocsPage: React.FC = () => {
         </h1>
         <p className="mt-3 text-slate-600 dark:text-slate-400">
           Step-by-step guide for installing, pairing, verifying SAS codes, troubleshooting, and
-          safely disconnecting Sara (AnyRemote) `0.2.0-rc.1`.
+          safely disconnecting Sara (AnyRemote) 0.2.0-rc.2.
         </p>
       </div>
 

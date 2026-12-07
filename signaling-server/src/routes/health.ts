@@ -21,7 +21,7 @@ export function registerHealthRoutes(
       database: databaseOk ? 'ok' : 'error',
       service: 'sara-signaling',
       project: 'AnyRemote',
-      version: '0.2.0-rc.1',
+      version: '0.2.0-rc.2',
       apiVersion: 'v1',
       registrationMode: config.registrationMode,
       uptimeSeconds: Math.floor(process.uptime()),

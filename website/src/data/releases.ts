@@ -27,10 +27,10 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     name: 'AnyRemote Windows Host',
     platformLabel: 'Windows 10 / 11 (x64)',
     fileType: '.exe (Inno Setup 6 Self-Contained)',
-    version: '0.2.0-rc.1',
+    version: '0.2.0-rc.2',
     releaseDate: '2026-12-07',
-    fileSize: '53.8 MB (56,414,306 bytes)',
-    sha256: '604c1cbed59f8a4fde27ca2792ccff69e7bdbd4d7a7a39de3efbe10d5ddb331a',
+    fileSize: '53.8 MB (56,393,058 bytes)',
+    sha256: '4b4442ed1afaef223af5f1b5a66d4e0837ba594fb03e740107752c60e622f2fd',
     signingState: 'Unsigned local RC installer (Authenticode certificate pending)',
     status: windowsEnvUrl ? 'ready' : 'coming_soon',
     statusReason: windowsEnvUrl
@@ -44,7 +44,7 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     ],
     installSteps: [
       'Verify the installer SHA-256 digest with PowerShell Get-FileHash before running.',
-      'Run AnyRemote-Host-Setup-0.2.0-rc.1.exe and complete the per-user setup wizard.',
+      'Run AnyRemote-Host-Setup-0.2.0-rc.2.exe and complete the per-user setup wizard.',
       'Launch AnyRemote from the Start Menu and approve Windows Firewall private LAN access when prompted.',
       'Open the tray menu to reveal the QR pairing dialog for your mobile device.',
     ],
@@ -59,15 +59,15 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     name: 'AnyRemote Android Client',
     platformLabel: 'Android 7.0+ (API 24+)',
     fileType: '.apk (Signed Release APK)',
-    version: '0.2.0-rc.1+3',
+    version: '0.2.0-rc.2+4',
     releaseDate: '2026-12-07',
     fileSize: '100.4 MB (105,270,926 bytes)',
-    sha256: '3e6a849b9535d70bc26a3aa118195c76a306c29132e8e612e7b92815c15d82dd',
-    signingState: 'Signed with release upload keystore (RSA-2048); physical-phone verification pending',
+    sha256: 'b813f2e86560d1c84fd0edd76f2cb8b51f97497e95b2ea4e2ba959232d59c4c4',
+    signingState: 'Signed with release upload keystore (APK v2 RSA-2048); physical Android 16 (SM-A166P) USB-ADB verified, live Wi-Fi video pending',
     status: androidEnvUrl ? 'ready' : 'coming_soon',
     statusReason: androidEnvUrl
       ? 'Verified Android APK ready for download.'
-      : 'Release APK signed and emulator-verified; public download opens after physical-device Wi-Fi field verification and CDN hosting.',
+      : 'Release APK signed and verified on physical Android 16 hardware (USB-ADB pairing, DTLS-SRTP & lifecycle); public download awaits Wi-Fi LAN video sign-off.',
     downloadUrl: androidEnvUrl || null,
     minRequirements: [
       'Android 7.0 (API 24) or newer; Android 11+ recommended for hardware H.264 Low Latency',
@@ -81,7 +81,7 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     ],
     changelog: [
       'Configured externalized release keystore signing in Gradle without repository secrets.',
-      'Bumped release candidate version to 0.2.0-rc.1+3 verified with release keystore.',
+      'Bumped release candidate version to 0.2.0-rc.2+4 verified with APK v2 release keystore and physical SM-A166P smoke tests.',
       'Retains LAN mDNS discovery, Ed25519/HPKE QR pairing, touch-to-mouse gestures, and quick shortcut HUD.',
     ],
   },

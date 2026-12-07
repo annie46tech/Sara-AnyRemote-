@@ -83,7 +83,7 @@ const SUPPORTED_PLATFORMS = [
   {
     name: 'Android Mobile Client',
     badge: 'Release APK Signed',
-    status: 'Flutter WebRTC client signed (0.2.0-rc.1+3); emulator LAN verified, physical-phone field check next.',
+    status: 'Flutter WebRTC client signed (0.2.0-rc.2+4); physical Android 16 pairing, DTLS-SRTP & lifecycle verified via USB-ADB; Wi-Fi LAN video check next.',
   },
   {
     name: 'iOS / iPadOS Client',
