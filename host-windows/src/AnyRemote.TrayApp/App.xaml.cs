@@ -1,5 +1,7 @@
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using AnyRemote.Core.Config;
 using AnyRemote.Core.Diagnostics;
 using AnyRemote.Core.Security;
@@ -14,7 +16,10 @@ namespace AnyRemote.TrayApp;
 
 public partial class App : Application
 {
+    private const string ShowWindowEventName = @"Local\AnyRemoteHostShowWindow";
     private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _showWindowEvent;
+    private CancellationTokenSource? _activationCts;
     private TaskbarIcon? _trayIcon;
     private HostSessionCoordinator? _coordinator;
     private MainViewModel? _mainViewModel;
@@ -25,13 +30,32 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        Timeline.DesiredFrameRateProperty.OverrideMetadata(
+            typeof(Timeline),
+            new FrameworkPropertyMetadata { DefaultValue = 60 });
+
         _singleInstanceMutex = new Mutex(true, @"Local\AnyRemoteHostSingleInstance", out bool createdNew);
         if (!createdNew)
         {
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(ShowWindowEventName, out var showEvt))
+                {
+                    using (showEvt) { showEvt.Set(); }
+                    Shutdown();
+                    return;
+                }
+            }
+            catch { }
+
             MessageBox.Show("AnyRemote Host is already running in the system tray.", "AnyRemote", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
+
+        _showWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowEventName);
+        _activationCts = new CancellationTokenSource();
+        StartActivationListener(_activationCts.Token);
 
         DiagnosticsLogger.EnableDefaultFileSink();
         DiagnosticsLogger.Info(DiagnosticsCategory.General, "AnyRemote Windows Host starting up.");
@@ -52,14 +76,47 @@ public partial class App : Application
 
         _mainWindow = new MainWindow(_mainViewModel);
 
-        InitializeTrayIcon();
-        _coordinator.Start();
-
         bool startMinimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
         if (!startMinimized)
         {
             ShowMainWindow();
         }
+
+        InitializeTrayIcon();
+        var coordinator = _coordinator;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                coordinator.Start();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticsLogger.Error(DiagnosticsCategory.Connection, "Failed to start host session coordinator.", ex);
+            }
+        });
+    }
+
+    private void StartActivationListener(CancellationToken ct)
+    {
+        var evt = _showWindowEvent;
+        if (evt is null) return;
+        _ = Task.Run(() =>
+        {
+            var handles = new WaitHandle[] { evt, ct.WaitHandle };
+            while (!ct.IsCancellationRequested)
+            {
+                int idx = WaitHandle.WaitAny(handles);
+                if (idx == 0)
+                {
+                    Dispatcher.InvokeAsync(ShowMainWindow);
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }, ct);
     }
 
     private void InitializeTrayIcon()
@@ -223,6 +280,9 @@ public partial class App : Application
         if (_coordinator is not null)
             await _coordinator.DisposeAsync();
         _trayIcon?.Dispose();
+        _activationCts?.Cancel();
+        _activationCts?.Dispose();
+        _showWindowEvent?.Dispose();
         _singleInstanceMutex?.Dispose();
         Shutdown();
     }

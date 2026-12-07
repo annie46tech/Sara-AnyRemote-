@@ -59,8 +59,8 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     fileType: '.exe (Inno Setup 6 Self-Contained)',
     version: '0.2.0-rc.2',
     releaseDate: '2026-12-07',
-    fileSize: '53.9 MB (56,473,651 bytes)',
-    sha256: '3218be9eceec51d9591463ba0e7edfb59c8fd788aff3f64079c5942cd1420b20',
+    fileSize: '53.9 MB (56,479,351 bytes)',
+    sha256: '2a2f68649ee83ae2eaa351969338e4ea2436b57b33590ab15b8ccdcf051016f5',
     signingState:
       'Unsigned preview installer (Windows SmartScreen may prompt — verify SHA-256 before running)',
     status: windowsEnvUrl ? 'ready' : 'coming_soon',

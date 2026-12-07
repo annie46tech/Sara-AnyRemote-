@@ -206,7 +206,7 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     const buttons = screen.getAllByRole('button', { name: /Checksums & Install/i });
     fireEvent.click(buttons[0]);
     expect(
-      screen.getByText(/3218be9eceec51d9591463ba0e7edfb59c8fd788aff3f64079c5942cd1420b20/i)
+      screen.getByText(/2a2f68649ee83ae2eaa351969338e4ea2436b57b33590ab15b8ccdcf051016f5/i)
     ).toBeInTheDocument();
   });
 });

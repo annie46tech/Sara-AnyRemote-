@@ -44,6 +44,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly HostSessionCoordinator _coordinator;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _qrTimer;
+    private readonly DispatcherTimer _feedbackTimer;
     private DateTimeOffset? _qrExpiresAtUtc;
 
     public event Action<bool>? ThemeApplied;
@@ -79,6 +80,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private string _signalingServerUrl = string.Empty;
     [ObservableProperty] private bool _isDarkTheme = true;
+    [ObservableProperty] private string _actionFeedback = string.Empty;
+    [ObservableProperty] private bool _hasActionFeedback;
 
     public ObservableCollection<TrustedDeviceItem> PairedDevices { get; } = [];
 
@@ -89,6 +92,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _qrTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _qrTimer.Tick += OnQrTimerTick;
+        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.2) };
+        _feedbackTimer.Tick += (_, _) =>
+        {
+            _feedbackTimer.Stop();
+            HasActionFeedback = false;
+            ActionFeedback = string.Empty;
+        };
 
         LoadFromSettings();
         RefreshPairedDevices();
@@ -222,7 +232,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         s.RequireSessionConfirmation = RequireSessionConfirmation;
         s.ShowActiveSessionBanner = ShowActiveSessionBanner;
         s.SignalingServerUrl = SignalingServerUrl.Trim();
-        s.Save();
+        _ = Task.Run(() => s.Save());
+        ShowFeedback("Settings saved");
+    }
+
+    private void ShowFeedback(string message)
+    {
+        ActionFeedback = message;
+        HasActionFeedback = true;
+        _feedbackTimer.Stop();
+        _feedbackTimer.Start();
     }
 
     [RelayCommand]
@@ -281,7 +300,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CopyDeviceId()
     {
-        try { Clipboard.SetText(HostDeviceId); } catch { }
+        try
+        {
+            Clipboard.SetText(HostDeviceId);
+            ShowFeedback("PC ID copied");
+        }
+        catch { }
     }
 
     [RelayCommand]
@@ -291,6 +315,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             string logText = DiagnosticsLogger.ExportRecentText(250);
             Clipboard.SetText(string.IsNullOrWhiteSpace(logText) ? "No diagnostic log entries recorded yet." : logText);
+            ShowFeedback("Diagnostics copied");
         }
         catch { }
     }
@@ -391,6 +416,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _qrTimer.Stop();
+        _feedbackTimer.Stop();
         NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
         _coordinator.SignalingStateChanged -= OnSignalingStateChanged;
         _coordinator.ActiveSessionChanged -= OnActiveSessionChanged;
