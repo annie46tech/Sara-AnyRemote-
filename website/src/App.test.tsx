@@ -209,4 +209,21 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
       screen.getByText(/2a2f68649ee83ae2eaa351969338e4ea2436b57b33590ab15b8ccdcf051016f5/i)
     ).toBeInTheDocument();
   });
+
+  it('displays SARA branding, Founder & Connect links, and More by JASKI links', () => {
+    renderAt('/');
+    expect(screen.getAllByText(/Smart Autonomous Reasoning Agent/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/More by JASKI/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Founder & Connect/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Ishan Jotshi/i).length).toBeGreaterThanOrEqual(2);
+
+    const annieLink = screen.getAllByRole('link', { name: /Annie AI/i })[0];
+    expect(annieLink).toHaveAttribute('href', 'https://annie-ai-seven.vercel.app/');
+    const xLink = screen.getAllByRole('link', { name: /X \(Twitter\)/i })[0];
+    expect(xLink).toHaveAttribute('href', 'https://x.com/IshanJotshi_');
+    const linkedInLink = screen.getAllByRole('link', { name: /LinkedIn/i })[0];
+    expect(linkedInLink).toHaveAttribute('href', 'https://www.linkedin.com/in/ishanjotshi');
+    const emailLink = screen.getAllByRole('link', { name: /Email Founder/i })[0];
+    expect(emailLink).toHaveAttribute('href', 'mailto:anniebusiness46@gmail.com');
+  });
 });

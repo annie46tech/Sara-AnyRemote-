@@ -56,12 +56,19 @@ export const MotionProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   };
 
+  const effectiveReducedMotion = prefersReducedMotion || userReducedMotion;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.reducedMotion = effectiveReducedMotion ? 'true' : 'false';
+  }, [effectiveReducedMotion]);
+
   return (
     <MotionContext.Provider
       value={{
         prefersReducedMotion,
         userReducedMotion,
-        effectiveReducedMotion: prefersReducedMotion || userReducedMotion,
+        effectiveReducedMotion,
         toggleReducedMotion,
       }}
     >

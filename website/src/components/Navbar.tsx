@@ -52,10 +52,10 @@ export const Navbar: React.FC = () => {
           </span>
           <span className="leading-tight">
             <span className="block text-[15px] font-bold tracking-tight text-slate-900 dark:text-white">
-              Sara <span className="text-[#4f6ef7] dark:text-sky-400">AnyRemote</span>
+              SARA <span className="text-[#4f6ef7] dark:text-sky-400">AnyRemote</span>
             </span>
-            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Remote Desktop · LAN &amp; WebRTC
+            <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+              Smart Autonomous Reasoning Agent
             </span>
           </span>
         </Link>
@@ -71,8 +71,11 @@ export const Navbar: React.FC = () => {
 
         {/* Right Controls & Pill CTA */}
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 xl:inline-flex dark:text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 xl:inline-flex dark:text-emerald-300">
+            <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+              <span className="sara-radar-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
             <span>0.2.0-rc.2</span>
           </span>
 

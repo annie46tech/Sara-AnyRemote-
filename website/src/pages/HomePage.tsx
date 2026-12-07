@@ -1,25 +1,31 @@
-import React, { lazy, useEffect, useRef } from 'react';
+import React, { lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
+  AppWindow,
   ArrowRight,
+  ArrowUpRight,
   Cpu,
   Download,
   Fingerprint,
   Globe,
   KeyRound,
   Lock,
+  Mail,
   Monitor,
   ShieldCheck,
   Smartphone,
+  Terminal,
+  UserCheck,
 } from 'lucide-react';
 import { SceneCanvas } from '../components/three/SceneCanvas';
 import { DeviceFallbackView } from '../components/three/DeviceFallbackView';
 import { ConnectivityExplorer } from '../components/ConnectivityExplorer';
 import { FeaturesShowcase } from '../components/FeaturesShowcase';
 import { DownloadCenterSection } from '../components/DownloadCenterSection';
+import { FOUNDER_PROFILE, JASKI_PROJECTS, SARA_FULL_NAME } from '../data/ecosystem';
 import { useMotionPreferences } from '../context/MotionContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -90,11 +96,36 @@ const VERIFIED_SHOWCASE = [
   },
 ];
 
+const LIVE_TERMINAL_STEPS = [
+  '[sara-agent] probing Direct LAN route via mDNS (:47832)...',
+  '[crypto] Ed25519 + X25519 HPKE session envelope verified',
+  '[stream] Hardware H.264 AMF active · 1080p @ 60 FPS · 1.8 ms RTT',
+  '[watchdog] ReleaseAllInputs() & DTLS-SRTP guard armed',
+];
+
+const HERO_PARTICLES = [
+  { top: '12%', left: '8%', size: 'h-2 w-2', color: 'bg-[#4f6ef7]/45', delay: '0s' },
+  { top: '24%', left: '44%', size: 'h-2.5 w-2.5', color: 'bg-[#06b6d4]/45', delay: '-2.5s' },
+  { top: '68%', left: '6%', size: 'h-2 w-2', color: 'bg-[#7c3aed]/40', delay: '-5s' },
+  { top: '16%', left: '88%', size: 'h-3 w-3', color: 'bg-[#4f6ef7]/35', delay: '-1.5s' },
+  { top: '76%', left: '92%', size: 'h-2 w-2', color: 'bg-[#06b6d4]/50', delay: '-4s' },
+  { top: '84%', left: '52%', size: 'h-2.5 w-2.5', color: 'bg-emerald-400/45', delay: '-6.5s' },
+];
+
 export const HomePage: React.FC = () => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { effectiveReducedMotion } = useMotionPreferences();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const [terminalIndex, setTerminalIndex] = useState(0);
+
+  useEffect(() => {
+    if (effectiveReducedMotion) return undefined;
+    const id = window.setInterval(() => {
+      setTerminalIndex((prev) => (prev + 1) % LIVE_TERMINAL_STEPS.length);
+    }, 2800);
+    return () => window.clearInterval(id);
+  }, [effectiveReducedMotion]);
 
   useEffect(() => {
     if (effectiveReducedMotion || !rootRef.current) return undefined;
@@ -130,15 +161,29 @@ export const HomePage: React.FC = () => {
 
   return (
     <div ref={rootRef}>
-      {/* Luxury 3D Hero */}
-      <section className="relative overflow-hidden border-b border-slate-900/[0.06] dark:border-slate-800/70">
-        <div className="section-shell flex min-h-[calc(100vh-4.5rem)] flex-col justify-center py-10 lg:py-14">
+      {/* Luxury 3D Dynamic Hero */}
+      <section className="sara-bg-grid relative overflow-hidden border-b border-slate-900/[0.06] dark:border-slate-800/70">
+        {/* Ambient Moving Particles */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          {HERO_PARTICLES.map((p, idx) => (
+            <span
+              key={idx}
+              style={{ top: p.top, left: p.left, animationDelay: p.delay }}
+              className={`sara-particle absolute rounded-full blur-[0.5px] ${p.size} ${p.color}`}
+            />
+          ))}
+        </div>
+
+        <div className="section-shell relative flex min-h-[calc(100vh-4.5rem)] flex-col justify-center py-10 lg:py-14">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             {/* Editorial Left */}
             <div className="lg:col-span-6">
-              <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-[#4f6ef7]/25 bg-white/90 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-sky-400/30 dark:bg-slate-900/80 dark:text-sky-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                <span>Windows · Android · WebRTC</span>
+              <div className="hero-stagger inline-flex items-center gap-2.5 rounded-full border border-[#4f6ef7]/25 bg-white/90 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-sky-400/30 dark:bg-slate-900/85 dark:text-sky-300">
+                <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+                  <span className="sara-radar-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                <span>SARA · {SARA_FULL_NAME}</span>
                 <span aria-hidden="true" className="text-[#4f6ef7]">✦</span>
               </div>
 
@@ -153,9 +198,10 @@ export const HomePage: React.FC = () => {
               </p>
 
               <p className="hero-stagger mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-                Engineered with <strong className="font-semibold text-slate-900 dark:text-white">GPU H.264 streaming</strong>,{' '}
+                Powered by <strong className="font-semibold text-slate-900 dark:text-white">SARA</strong> ({SARA_FULL_NAME}),{' '}
+                <strong className="font-semibold text-slate-900 dark:text-white">GPU H.264 streaming</strong>,{' '}
                 <strong className="font-semibold text-slate-900 dark:text-white">Ed25519 + HPKE pairing</strong>, and
-                automatic <strong className="font-semibold text-slate-900 dark:text-white">Direct LAN → P2P → TURN</strong> recovery.
+                autonomous <strong className="font-semibold text-slate-900 dark:text-white">Direct LAN → P2P → TURN</strong> recovery.
               </p>
 
               <div className="hero-stagger mt-8 flex flex-wrap items-center gap-3.5">
@@ -183,7 +229,7 @@ export const HomePage: React.FC = () => {
 
               <div className="hero-stagger mt-7 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
                   <strong>0.2.0-rc.2</strong> Verified Builds
                 </span>
                 <span aria-hidden="true">•</span>
@@ -191,10 +237,58 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Interactive 3D PC + Smartphone Stage + Floating Platform Stack */}
-            <div className="lg:col-span-6">
+            {/* Right Interactive Dynamic 3D + Orbital HUD Stage */}
+            <div className="relative lg:col-span-6">
+              {/* Background Concentric Orbital Rings behind card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-6 hidden items-center justify-center lg:flex"
+              >
+                <div className="sara-pulse-ring absolute h-[420px] w-[420px] rounded-full border border-[#4f6ef7]/20" />
+                <div className="sara-orbit-1 relative h-[470px] w-[470px] rounded-full border border-dashed border-[#4f6ef7]/20">
+                  <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-[#4f6ef7] shadow-sm shadow-[#4f6ef7]" />
+                </div>
+                <div className="sara-orbit-2 absolute h-[530px] w-[530px] rounded-full border border-[#06b6d4]/15">
+                  <span className="absolute top-1/2 -right-1.5 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-[#06b6d4]" />
+                </div>
+              </div>
+
               <div className="luxury-card relative overflow-hidden p-2.5">
                 <div className="sara-canvas-stage relative h-[340px] overflow-hidden rounded-[18px] sm:h-[400px]">
+                  {/* Animated beam shimmer along top edge */}
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden">
+                    <div className="sara-beam-scan h-full w-1/3 bg-gradient-to-r from-transparent via-[#4f6ef7] to-transparent opacity-70" />
+                  </div>
+
+                  {/* 3 Floating HUD Metric Cards matching dynamic motion */}
+                  <div className="sara-float-1 pointer-events-none absolute top-3 left-3 z-10 rounded-xl border border-slate-900/10 bg-white/90 px-3 py-1.5 shadow-md backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/85">
+                    <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                      LAN Latency
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-[#4f6ef7] dark:text-sky-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                      <span>1.8 ms RTT</span>
+                    </div>
+                  </div>
+
+                  <div className="sara-float-2 pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-xl border border-slate-900/10 bg-white/90 px-3 py-1.5 shadow-md backdrop-blur sm:block dark:border-slate-700/80 dark:bg-slate-900/85">
+                    <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                      Fast-Path Stream
+                    </div>
+                    <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                      1080p · 60 FPS
+                    </div>
+                  </div>
+
+                  <div className="sara-float-3 pointer-events-none absolute top-3 right-3 z-10 rounded-xl border border-emerald-500/25 bg-white/90 px-3 py-1.5 shadow-md backdrop-blur dark:border-emerald-500/35 dark:bg-slate-900/85">
+                    <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                      Crypto Trust
+                    </div>
+                    <div className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      VERIFIED
+                    </div>
+                  </div>
+
                   <SceneCanvas
                     ariaLabel="Interactive 3D scene depicting a metallic Windows workstation and floating Android smartphone exchanging encrypted WebRTC video and control packets"
                     cameraPosition={[0.1, 0.25, 5.4]}
@@ -213,8 +307,18 @@ export const HomePage: React.FC = () => {
                   </SceneCanvas>
                 </div>
 
+                {/* Live Cycling Terminal Telemetry Strip */}
+                <div className="mt-2.5 flex items-center gap-2 rounded-2xl border border-[#4f6ef7]/15 bg-white/85 px-3.5 py-2 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950/85 dark:text-slate-300">
+                  <Terminal className="h-3.5 w-3.5 shrink-0 text-[#4f6ef7] dark:text-sky-400" aria-hidden="true" />
+                  <span className="truncate">&gt; {LIVE_TERMINAL_STEPS[terminalIndex]}</span>
+                  <span
+                    aria-hidden="true"
+                    className="sara-typing-cursor inline-block h-3.5 w-1.5 shrink-0 bg-[#4f6ef7] dark:bg-sky-400"
+                  />
+                </div>
+
                 {/* 3 Compact Floating Pill Badges matching Reference Hero Card Stack */}
-                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {[
                     { icon: Monitor, title: 'Windows Host', sub: '0.2.0-rc.2 x64' },
                     { icon: Smartphone, title: 'Android App', sub: 'Android 16 Verified' },
@@ -418,6 +522,83 @@ export const HomePage: React.FC = () => {
 
       {/* Manifest-Driven Download Center */}
       <DownloadCenterSection compact />
+
+      {/* Section 05: Founder & More by JASKI */}
+      <section className="border-t border-slate-900/[0.06] bg-slate-50/70 py-14 dark:border-slate-800/70 dark:bg-slate-950/40">
+        <div className="section-shell grid gap-6 lg:grid-cols-12">
+          <div className="gsap-reveal luxury-card p-6 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#4f6ef7]/25 bg-[#4f6ef7]/10 px-3 py-1 text-xs font-semibold text-[#4f6ef7] dark:text-sky-300">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Founder &amp; Connect</span>
+            </div>
+            <h2 className="mt-3 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
+              {FOUNDER_PROFILE.name}
+            </h2>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#4f6ef7] dark:text-sky-400">
+              {FOUNDER_PROFILE.role}
+            </p>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              {FOUNDER_PROFILE.bio}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {FOUNDER_PROFILE.links.map((item) => {
+                const isEmail = item.kind === 'email';
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    target={isEmail ? undefined : '_blank'}
+                    rel={isEmail ? undefined : 'noopener noreferrer'}
+                    className="btn-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                  >
+                    {isEmail ? (
+                      <Mail className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
+                    ) : (
+                      <ArrowUpRight className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
+                    )}
+                    <span>{item.label}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="gsap-reveal luxury-card p-6 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#7c3aed]/25 bg-[#7c3aed]/10 px-3 py-1 text-xs font-semibold text-[#7c3aed] dark:text-violet-300">
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>More by JASKI</span>
+            </div>
+            <h2 className="mt-3 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
+              Connected Ecosystem &amp; Releases
+            </h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {JASKI_PROJECTS.map((proj) => {
+                const Icon = proj.kind === 'extension' ? AppWindow : Globe;
+                return (
+                  <a
+                    key={proj.href}
+                    href={proj.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-start justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-white/85 p-3.5 transition-all hover:border-[#4f6ef7]/40 hover:shadow-sm dark:border-slate-800 dark:bg-slate-950/70 dark:hover:bg-slate-900"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#4f6ef7] dark:text-sky-400" aria-hidden="true" />
+                        <span className="truncate">{proj.label}</span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                        {proj.description}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#4f6ef7]" aria-hidden="true" />
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

@@ -34,9 +34,22 @@
 }
 
 .btn-luxury {
+  position: relative;
+  overflow: hidden;
   background: var(--sara-grad-accent);
   box-shadow: 0 4px 18px rgba(79, 110, 247, 0.35);
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+}
+
+.btn-luxury::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: sara-shimmer 4.6s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .btn-luxury:hover {
@@ -152,6 +165,160 @@
   }
 }
 
+@keyframes sara-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes sara-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sara-orbit-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sara-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+@keyframes sara-radar-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes sara-shimmer {
+  0%,
+  65% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(340%) skewX(-18deg);
+  }
+}
+
+@keyframes sara-particle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(12px, -22px, 0) scale(1.15);
+    opacity: 0.72;
+  }
+}
+
+@keyframes sara-beam-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes sara-typing-cursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.sara-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(79, 110, 247, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 110, 247, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.dark .sara-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+}
+
+.sara-float-1 {
+  animation: sara-float 7s ease-in-out infinite;
+}
+
+.sara-float-2 {
+  animation: sara-float 9s ease-in-out 1.2s infinite;
+}
+
+.sara-float-3 {
+  animation: sara-float 11s ease-in-out 2.1s infinite;
+}
+
+.sara-orbit-1 {
+  animation: sara-orbit 22s linear infinite;
+}
+
+.sara-orbit-2 {
+  animation: sara-orbit-rev 32s linear infinite;
+}
+
+.sara-orbit-3 {
+  animation: sara-orbit 48s linear infinite;
+}
+
+.sara-radar-ping {
+  animation: sara-radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.sara-pulse-ring {
+  animation: sara-pulse-ring 4.5s ease-out infinite;
+}
+
+.sara-particle {
+  animation: sara-particle-float 11s ease-in-out infinite;
+}
+
+.sara-beam-scan {
+  animation: sara-beam-scan 3.4s ease-in-out infinite;
+}
+
+.sara-typing-cursor {
+  animation: sara-typing-cursor 1.1s steps(2, start) infinite;
+}
+
 .animate-sara-marquee {
   display: flex;
   width: max-content;
@@ -159,7 +326,35 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-sara-marquee {
-    animation: none;
+  .animate-sara-marquee,
+  .sara-float-1,
+  .sara-float-2,
+  .sara-float-3,
+  .sara-orbit-1,
+  .sara-orbit-2,
+  .sara-orbit-3,
+  .sara-radar-ping,
+  .sara-pulse-ring,
+  .sara-particle,
+  .sara-beam-scan,
+  .sara-typing-cursor,
+  .btn-luxury::after {
+    animation: none !important;
   }
+}
+
+:root[data-reduced-motion='true'] .animate-sara-marquee,
+:root[data-reduced-motion='true'] .sara-float-1,
+:root[data-reduced-motion='true'] .sara-float-2,
+:root[data-reduced-motion='true'] .sara-float-3,
+:root[data-reduced-motion='true'] .sara-orbit-1,
+:root[data-reduced-motion='true'] .sara-orbit-2,
+:root[data-reduced-motion='true'] .sara-orbit-3,
+:root[data-reduced-motion='true'] .sara-radar-ping,
+:root[data-reduced-motion='true'] .sara-pulse-ring,
+:root[data-reduced-motion='true'] .sara-particle,
+:root[data-reduced-motion='true'] .sara-beam-scan,
+:root[data-reduced-motion='true'] .sara-typing-cursor,
+:root[data-reduced-motion='true'] .btn-luxury::after {
+  animation: none !important;
 }
