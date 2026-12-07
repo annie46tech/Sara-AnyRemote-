@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, Moon, MonitorSmartphone, Sparkles, Sun, X } from 'lucide-react';
+import { Menu, Moon, Sparkles, Sun, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useMotionPreferences } from '../context/MotionContext';
 
@@ -45,11 +45,13 @@ export const Navbar: React.FC = () => {
       }`}
     >
       <div className="section-shell flex h-[72px] items-center justify-between gap-3">
-        {/* Left Brand Lockup */}
+        {/* Left Brand Lockup using Official SARA App Logo */}
         <Link to="/" className="flex shrink-0 items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#4f6ef7]/40 bg-gradient-to-br from-[#4f6ef7]/10 to-[#7c3aed]/15 text-[#4f6ef7] shadow-sm dark:border-sky-400/40 dark:text-sky-300">
-            <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <img
+            src="/sara-logo.png"
+            alt="SARA Official App Logo"
+            className="h-10 w-10 rounded-xl shadow-md ring-1 ring-[#4f6ef7]/25"
+          />
           <span className="leading-tight">
             <span className="block text-[15px] font-bold tracking-tight text-slate-900 dark:text-white">
               SARA <span className="text-[#4f6ef7] dark:text-sky-400">AnyRemote</span>

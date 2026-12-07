@@ -1,16 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AppWindow,
   ArrowUpRight,
   CheckCircle2,
   Compass,
   Globe,
   Layers,
-  Mail,
   Terminal,
   UserCheck,
 } from 'lucide-react';
+import { BrandLogoIcon } from '../components/BrandIcons';
 import { FOUNDER_PROFILE, JASKI_PROJECTS, SARA_FULL_NAME } from '../data/ecosystem';
 
 export const AboutPage: React.FC = () => {
@@ -36,31 +35,36 @@ export const AboutPage: React.FC = () => {
             <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Founder &amp; Connect</span>
           </div>
-          <h2 className="mt-4 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
-            {FOUNDER_PROFILE.name}
-          </h2>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#4f6ef7] dark:text-sky-400">
-            {FOUNDER_PROFILE.role}
-          </p>
+          <div className="mt-4 flex items-center gap-4">
+            <img
+              src={FOUNDER_PROFILE.photoUrl}
+              alt={FOUNDER_PROFILE.name}
+              className="h-16 w-16 shrink-0 rounded-2xl object-cover object-top shadow-md ring-2 ring-[#4f6ef7]/25 sm:h-20 sm:w-20"
+            />
+            <div>
+              <h2 className="font-serif text-2xl font-semibold text-slate-900 dark:text-white">
+                {FOUNDER_PROFILE.name}
+              </h2>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#4f6ef7] dark:text-sky-400">
+                {FOUNDER_PROFILE.role}
+              </p>
+            </div>
+          </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {FOUNDER_PROFILE.bio}
           </p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             {FOUNDER_PROFILE.links.map((item) => {
-              const isEmail = item.kind === 'email';
+              const isEmail = item.icon === 'email';
               return (
                 <a
                   key={item.href}
                   href={item.href}
                   target={isEmail ? undefined : '_blank'}
                   rel={isEmail ? undefined : 'noopener noreferrer'}
-                  className="btn-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                  className="btn-glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200"
                 >
-                  {isEmail ? (
-                    <Mail className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
-                  ) : (
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
-                  )}
+                  <BrandLogoIcon kind={item.icon} className="h-3.5 w-3.5 text-[#4f6ef7] dark:text-sky-400" />
                   <span>{item.label}</span>
                 </a>
               );
@@ -69,10 +73,10 @@ export const AboutPage: React.FC = () => {
               href={FOUNDER_PROFILE.githubRepoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-luxury inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
+              className="btn-luxury inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
             >
+              <BrandLogoIcon kind="github" className="h-3.5 w-3.5" />
               <span>GitHub Repository</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
         </div>
@@ -86,32 +90,29 @@ export const AboutPage: React.FC = () => {
             Explore the JASKI Product Ecosystem
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {JASKI_PROJECTS.map((proj) => {
-              const Icon = proj.kind === 'extension' ? AppWindow : Globe;
-              return (
-                <a
-                  key={proj.href}
-                  href={proj.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group rounded-2xl border border-slate-900/[0.08] bg-slate-50/75 p-4 transition-all hover:border-[#4f6ef7]/40 hover:bg-white dark:border-slate-800 dark:bg-slate-950/65 dark:hover:bg-slate-900/90"
-                >
-                  <div className="flex items-center justify-between">
-                    <Icon className="h-4 w-4 text-[#4f6ef7] dark:text-sky-400" aria-hidden="true" />
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#4f6ef7]"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <div className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
-                    {proj.label}
-                  </div>
-                  <div className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    {proj.description}
-                  </div>
-                </a>
-              );
-            })}
+            {JASKI_PROJECTS.map((proj) => (
+              <a
+                key={proj.href}
+                href={proj.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-2xl border border-slate-900/[0.08] bg-slate-50/75 p-4 transition-all hover:border-[#4f6ef7]/40 hover:bg-white dark:border-slate-800 dark:bg-slate-950/65 dark:hover:bg-slate-900/90"
+              >
+                <div className="flex items-center justify-between">
+                  <BrandLogoIcon kind={proj.icon} className="h-5 w-5 text-[#4f6ef7] dark:text-sky-400" />
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#4f6ef7]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
+                  {proj.label}
+                </div>
+                <div className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  {proj.description}
+                </div>
+              </a>
+            ))}
           </div>
         </div>
       </div>

@@ -210,13 +210,23 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     ).toBeInTheDocument();
   });
 
-  it('displays SARA branding, Founder & Connect links, and More by JASKI links', () => {
+  it('displays SARA branding, official app logo, Founder photo & links, Portfolio link, and clean JASKI ecosystem', () => {
     renderAt('/');
     expect(screen.getAllByText(/Smart Autonomous Reasoning Agent/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/More by JASKI/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Founder & Connect/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Ishan Jotshi/i).length).toBeGreaterThanOrEqual(2);
 
+    const officialLogos = screen.getAllByAltText(/SARA Official App Logo/i);
+    expect(officialLogos.length).toBeGreaterThanOrEqual(2);
+    expect(officialLogos[0]).toHaveAttribute('src', '/sara-logo.png');
+
+    const founderPhotos = screen.getAllByAltText(/Ishan Jotshi/i);
+    expect(founderPhotos.length).toBeGreaterThanOrEqual(2);
+    expect(founderPhotos[0]).toHaveAttribute('src', '/ishan-photo.jpg');
+
+    const portfolioLink = screen.getAllByRole('link', { name: /Portfolio/i })[0];
+    expect(portfolioLink).toHaveAttribute('href', 'https://ishan-jotshi.vercel.app/');
     const annieLink = screen.getAllByRole('link', { name: /Annie AI/i })[0];
     expect(annieLink).toHaveAttribute('href', 'https://annie-ai-seven.vercel.app/');
     const xLink = screen.getAllByRole('link', { name: /X \(Twitter\)/i })[0];
@@ -225,5 +235,7 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     expect(linkedInLink).toHaveAttribute('href', 'https://www.linkedin.com/in/ishanjotshi');
     const emailLink = screen.getAllByRole('link', { name: /Email Founder/i })[0];
     expect(emailLink).toHaveAttribute('href', 'mailto:anniebusiness46@gmail.com');
+
+    expect(screen.queryByText(/Startup Audience Platform/i)).not.toBeInTheDocument();
   });
 });
