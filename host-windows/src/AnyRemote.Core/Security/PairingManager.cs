@@ -30,6 +30,7 @@ public sealed record PendingPairingApproval
 {
     public required PairingRequest Request { get; init; }
     public required string ShortAuthString { get; init; }
+    public bool AlwaysTrustApproved { get; set; } = true;
 }
 
 /// <summary>
@@ -160,6 +161,8 @@ public sealed class PairingManager
             PairedAtUtc = DateTimeOffset.UtcNow,
             LastSeenUtc = DateTimeOffset.UtcNow,
             AllowClipboard = allowClipboard,
+            AlwaysTrust = pending.AlwaysTrustApproved,
+            RequireApprovalPerSession = !pending.AlwaysTrustApproved,
             IsRevoked = false
         };
 

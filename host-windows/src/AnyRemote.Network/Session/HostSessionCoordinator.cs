@@ -98,6 +98,9 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
 
     public void ReleaseAllInputs() => _inputInjector.ReleaseAllInputs();
 
+    public static bool ShouldPromptForSession(TrustedDevice peer, HostSettings settings)
+        => peer.RequireApprovalPerSession || (!peer.AlwaysTrust && settings.RequireSessionConfirmation);
+
     public async Task ReconnectSignalingAsync()
     {
         await _signaling.StopAsync().ConfigureAwait(false);
@@ -297,7 +300,7 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
             return;
         }
 
-        if (_settings.RequireSessionConfirmation || peer.RequireApprovalPerSession)
+        if (ShouldPromptForSession(peer, _settings))
         {
             if (SessionApprovalRequested is not null)
             {

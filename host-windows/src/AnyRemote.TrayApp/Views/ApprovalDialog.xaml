@@ -15,12 +15,18 @@
             <TextBlock x:Name="TitleLabel" Text="Pair New Mobile Device?" FontSize="18" FontWeight="Bold"/>
             <TextBlock x:Name="BodyLabel" TextWrapping="Wrap" Margin="0,8,0,12" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
             <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,16">
+                    BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="VERIFICATION CODE (COMPARE WITH PHONE)" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
                     <TextBlock x:Name="SasLabel" Text="000 000" FontSize="24" FontWeight="Bold" FontFamily="Consolas" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
+            <CheckBox x:Name="TrustAlwaysCheckBox"
+                      Content="Trust this mobile device (auto-connect without OTP or prompting)"
+                      IsChecked="True"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
+                      FontSize="12"
+                      Margin="0,0,0,14"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

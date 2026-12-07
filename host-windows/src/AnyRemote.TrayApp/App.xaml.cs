@@ -227,11 +227,13 @@ public partial class App : Application
             var dlg = new ApprovalDialog(
                 "Pair New Mobile Device?",
                 $"Allow '{pending.Request.ClientName}' ({pending.Request.Platform}, {pending.Request.ClientId}) to pair with this Windows PC?",
-                formattedSas);
+                formattedSas,
+                defaultTrustAlways: true);
 
             bool approved = dlg.ShowDialog() == true;
             if (approved)
             {
+                pending.AlwaysTrustApproved = dlg.AlwaysTrust;
                 _mainViewModel?.ClosePairingCommand.Execute(null);
                 _mainViewModel?.RefreshPairedDevices();
             }
@@ -246,8 +248,17 @@ public partial class App : Application
             var dlg = new ApprovalDialog(
                 "Incoming Remote Session",
                 $"'{device.DeviceName}' ({device.DeviceId}) wants to view and control your desktop.",
-                device.DeviceId);
-            return dlg.ShowDialog() == true;
+                device.DeviceId,
+                defaultTrustAlways: device.AlwaysTrust);
+            bool approved = dlg.ShowDialog() == true;
+            if (approved && dlg.AlwaysTrust && (!device.AlwaysTrust || device.RequireApprovalPerSession))
+            {
+                device.AlwaysTrust = true;
+                device.RequireApprovalPerSession = false;
+                _coordinator?.TrustStore.AddOrUpdateTrustedDevice(device);
+                _mainViewModel?.RefreshPairedDevices();
+            }
+            return approved;
         }).Task;
     }
 

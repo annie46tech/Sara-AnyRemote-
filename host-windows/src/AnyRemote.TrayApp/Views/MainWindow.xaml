@@ -498,14 +498,25 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <StackPanel Orientation="Horizontal">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="13"/>
                                                     <TextBlock Text="{Binding Platform}" FontSize="10" Margin="8,2,0,0" Foreground="{DynamicResource AccentBrush}"/>
+                                                    <Border Background="{DynamicResource OnlineBrush}" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            Visibility="{Binding IsTrustedAlways, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="TRUSTED · AUTO" FontSize="9" FontWeight="Bold" Foreground="White"/>
+                                                    </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding LastSeenText}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                <CheckBox Content="Allow Clipboard" IsChecked="{Binding AllowClipboard}" FontSize="11"
-                                                          Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}"
-                                                          Checked="ClipboardCheckChanged" Unchecked="ClipboardCheckChanged"/>
+                                                <TextBlock Text="{Binding LastSeenText}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                                                <WrapPanel Margin="0,5,0,0">
+                                                    <CheckBox Content="Trust mobile (connect without OTP / prompt)"
+                                                              IsChecked="{Binding IsTrustedAlways}" FontSize="11"
+                                                              Margin="0,0,14,0" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                              Checked="TrustCheckChanged" Unchecked="TrustCheckChanged"/>
+                                                    <CheckBox Content="Allow Clipboard" IsChecked="{Binding AllowClipboard}" FontSize="11"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Checked="ClipboardCheckChanged" Unchecked="ClipboardCheckChanged"/>
+                                                </WrapPanel>
                                             </StackPanel>
                                             <Button Grid.Column="1" Content="Revoke" Style="{StaticResource SecondaryButton}"
                                                     VerticalAlignment="Center" Padding="10,5" FontSize="11"

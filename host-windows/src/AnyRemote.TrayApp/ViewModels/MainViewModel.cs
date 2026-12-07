@@ -31,6 +31,9 @@ public sealed partial class TrustedDeviceItem : ObservableObject
     [ObservableProperty]
     private bool _allowClipboard;
 
+    [ObservableProperty]
+    private bool _isTrustedAlways;
+
     public TrustedDeviceItem(TrustedDevice model)
     {
         DeviceId = model.DeviceId;
@@ -38,6 +41,7 @@ public sealed partial class TrustedDeviceItem : ObservableObject
         Platform = model.Platform.ToUpperInvariant();
         LastSeenText = $"Last seen {model.LastSeenUtc.ToLocalTime():MMM d, HH:mm}";
         _allowClipboard = model.AllowClipboard;
+        _isTrustedAlways = model.AlwaysTrust && !model.RequireApprovalPerSession;
     }
 }
 
@@ -222,8 +226,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnRemoteAccessEnabledChanged(bool value)
     {
-        _coordinator.Settings.RemoteAccessEnabled = value;
-        _coordinator.Settings.Save();
+        var s = _coordinator.Settings;
+        if (s.RemoteAccessEnabled == value) return;
+        s.RemoteAccessEnabled = value;
+        _ = Task.Run(() => s.Save());
         if (!value)
             _ = _coordinator.TerminateActiveSessionAsync();
         UpdateTrayVisual();
@@ -231,22 +237,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnIsDarkThemeChanged(bool value)
     {
-        _coordinator.Settings.Theme = value ? AppThemeMode.Dark : AppThemeMode.Light;
-        _coordinator.Settings.Save();
+        var next = value ? AppThemeMode.Dark : AppThemeMode.Light;
+        var s = _coordinator.Settings;
+        if (s.Theme != next)
+        {
+            s.Theme = next;
+            _ = Task.Run(() => s.Save());
+        }
         ThemeApplied?.Invoke(value);
     }
 
     partial void OnStartWithWindowsChanged(bool value)
     {
-        _coordinator.Settings.StartWithWindows = value;
-        _coordinator.Settings.Save();
-        StartupRegistrationService.SetStartWithWindows(value);
+        var s = _coordinator.Settings;
+        if (s.StartWithWindows == value) return;
+        s.StartWithWindows = value;
+        _ = Task.Run(() =>
+        {
+            s.Save();
+            StartupRegistrationService.SetStartWithWindows(value);
+        });
     }
 
     partial void OnAllowRemoteInputChanged(bool value)
     {
-        _coordinator.Settings.AllowRemoteInput = value;
-        _coordinator.Settings.Save();
+        var s = _coordinator.Settings;
+        if (s.AllowRemoteInput != value)
+        {
+            s.AllowRemoteInput = value;
+            _ = Task.Run(() => s.Save());
+        }
         if (!value)
         {
             _coordinator.ReleaseAllInputs();
@@ -496,9 +516,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void UpdateDeviceClipboardPermission(TrustedDeviceItem item)
     {
         var dev = _coordinator.TrustStore.FindActiveDevice(item.DeviceId);
-        if (dev is null) return;
+        if (dev is null || dev.AllowClipboard == item.AllowClipboard) return;
         dev.AllowClipboard = item.AllowClipboard;
-        _coordinator.TrustStore.AddOrUpdateTrustedDevice(dev);
+        _ = Task.Run(() => _coordinator.TrustStore.AddOrUpdateTrustedDevice(dev));
+    }
+
+    public void UpdateDeviceTrust(TrustedDeviceItem item)
+    {
+        var dev = _coordinator.TrustStore.FindActiveDevice(item.DeviceId);
+        bool nextAlwaysTrust = item.IsTrustedAlways;
+        bool nextRequirePerSession = !item.IsTrustedAlways;
+        if (dev is null || (dev.AlwaysTrust == nextAlwaysTrust && dev.RequireApprovalPerSession == nextRequirePerSession))
+            return;
+
+        dev.AlwaysTrust = nextAlwaysTrust;
+        dev.RequireApprovalPerSession = nextRequirePerSession;
+        _ = Task.Run(() => _coordinator.TrustStore.AddOrUpdateTrustedDevice(dev));
+        ShowFeedback(nextAlwaysTrust
+            ? $"{item.DeviceName} trusted — connects without prompt"
+            : $"{item.DeviceName} will ask before each session");
     }
 
     private void OnQrTimerTick(object? sender, EventArgs e) => UpdateCountdown();

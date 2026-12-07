@@ -15,6 +15,7 @@ public sealed record TrustedDevice
     public DateTimeOffset LastSeenUtc { get; set; } = DateTimeOffset.UtcNow;
     public bool AllowClipboard { get; set; }
     public bool RequireApprovalPerSession { get; set; }
+    public bool AlwaysTrust { get; set; }
     public bool IsRevoked { get; set; }
 
     public byte[] GetEd25519PublicKey() => Convert.FromBase64String(Ed25519PublicKeyBase64);
