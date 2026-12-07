@@ -83,7 +83,7 @@ export const DocsPage: React.FC = () => {
                 {topic.paragraphs.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
-                <pre className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-xs text-sky-300 dark:border-slate-800">
+                <pre className="mt-4 overflow-x-auto rounded-lg border border-indigo-200/80 bg-indigo-50/75 p-3 font-mono text-xs text-indigo-900 dark:border-slate-800 dark:bg-slate-950 dark:text-sky-300">
                   <code>{topic.code}</code>
                 </pre>
               </div>

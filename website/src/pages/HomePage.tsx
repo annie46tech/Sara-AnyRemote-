@@ -183,17 +183,17 @@ export const HomePage: React.FC = () => {
         <div className="section-shell relative flex min-h-[calc(100vh-4.5rem)] flex-col justify-center py-10 lg:py-14">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             {/* Editorial Left */}
-            <div className="lg:col-span-6">
-              <div className="hero-stagger inline-flex items-center gap-2.5 rounded-full border border-[#4f6ef7]/25 bg-white/90 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-sky-400/30 dark:bg-slate-900/85 dark:text-sky-300">
-                <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+            <div className="min-w-0 lg:col-span-6">
+              <div className="hero-stagger inline-flex max-w-full items-center gap-2 rounded-full border border-[#4f6ef7]/25 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur sm:px-4 sm:text-xs dark:border-sky-400/30 dark:bg-slate-900/85 dark:text-sky-300">
+                <span className="relative flex h-2 w-2 shrink-0 items-center justify-center" aria-hidden="true">
                   <span className="sara-radar-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                <span>SARA · {SARA_FULL_NAME}</span>
-                <span aria-hidden="true" className="text-[#4f6ef7]">✦</span>
+                <span className="truncate">SARA · {SARA_FULL_NAME}</span>
+                <span aria-hidden="true" className="shrink-0 text-[#4f6ef7]">✦</span>
               </div>
 
-              <h1 className="hero-stagger mt-6 font-serif text-5xl font-normal tracking-tight text-slate-900 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06] dark:text-white">
+              <h1 className="hero-stagger mt-6 font-serif text-[2.65rem] leading-[1.08] font-normal tracking-tight text-slate-900 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06] dark:text-white">
                 <span className="block italic text-slate-600 dark:text-slate-300">Your PC.</span>
                 <span className="sara-grad-text font-semibold">Anywhere. Anytime.</span>
               </h1>
@@ -244,7 +244,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Right Interactive Dynamic 3D + Orbital HUD Stage */}
-            <div className="relative lg:col-span-6">
+            <div className="relative min-w-0 lg:col-span-6">
               {/* Background Concentric Orbital Rings behind card */}
               <div
                 aria-hidden="true"
@@ -314,9 +314,9 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 {/* Live Cycling Terminal Telemetry Strip */}
-                <div className="mt-2.5 flex items-center gap-2 rounded-2xl border border-[#4f6ef7]/15 bg-white/85 px-3.5 py-2 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950/85 dark:text-slate-300">
+                <div className="mt-2.5 flex min-w-0 items-center gap-2 rounded-2xl border border-[#4f6ef7]/15 bg-white/85 px-3.5 py-2 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950/85 dark:text-slate-300">
                   <Terminal className="h-3.5 w-3.5 shrink-0 text-[#4f6ef7] dark:text-sky-400" aria-hidden="true" />
-                  <span className="truncate">&gt; {LIVE_TERMINAL_STEPS[terminalIndex]}</span>
+                  <span className="min-w-0 flex-1 truncate">&gt; {LIVE_TERMINAL_STEPS[terminalIndex]}</span>
                   <span
                     aria-hidden="true"
                     className="sara-typing-cursor inline-block h-3.5 w-1.5 shrink-0 bg-[#4f6ef7] dark:bg-sky-400"

@@ -33,7 +33,7 @@ export const Footer: React.FC = () => {
               <Link to="/" className="hover:text-[#4f6ef7] transition-colors">
                 Overview
               </Link>
-              <Link to="/download" className="hover:text-[#4f6ef7] transition-colors">
+              <Link to="/downloads" className="hover:text-[#4f6ef7] transition-colors">
                 Downloads
               </Link>
               <Link to="/features" className="hover:text-[#4f6ef7] transition-colors">

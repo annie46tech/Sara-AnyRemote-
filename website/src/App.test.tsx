@@ -237,5 +237,15 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     expect(emailLink).toHaveAttribute('href', 'mailto:anniebusiness46@gmail.com');
 
     expect(screen.queryByText(/Startup Audience Platform/i)).not.toBeInTheDocument();
+
+    const downloadLinks = screen.getAllByRole('link', { name: /^Downloads$/i });
+    expect(downloadLinks.every((el) => el.getAttribute('href') === '/downloads')).toBe(true);
+  });
+
+  it('redirects legacy /download route to /downloads cleanly', () => {
+    renderAt('/download');
+    expect(
+      screen.getByRole('heading', { name: /Verified Release Artifacts & System Requirements/i })
+    ).toBeInTheDocument();
   });
 });
