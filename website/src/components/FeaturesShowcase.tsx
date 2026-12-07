@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SceneCanvas } from './three/SceneCanvas';
 import { type VignetteVariant } from './three/FeatureVignette3D';
+import { useTheme } from '../context/ThemeContext';
 
 const LazyFeatureVignette3D = lazy(() =>
   import('./three/FeatureVignette3D').then((m) => ({ default: m.FeatureVignette3D }))
@@ -144,6 +145,8 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
 
 export const FeaturesShowcase: React.FC = () => {
   const [activeId, setActiveId] = useState<string>('streaming');
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const activeFeature = FEATURE_BLOCKS.find((f) => f.id === activeId) ?? FEATURE_BLOCKS[0];
 
   return (
@@ -241,12 +244,12 @@ export const FeaturesShowcase: React.FC = () => {
 
           <div className="flex flex-1 flex-col justify-between p-6">
             <div>
-              <div className="relative h-60 overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-slate-950">
+              <div className="sara-canvas-stage relative flex h-64 items-center justify-center overflow-hidden rounded-2xl p-3">
                 {activeFeature.previewImage ? (
                   <img
                     src={activeFeature.previewImage}
                     alt={activeFeature.previewAlt ?? activeFeature.title}
-                    className="h-full w-full object-contain p-1.5"
+                    className="max-h-full max-w-full rounded-xl object-contain shadow-xl ring-1 ring-slate-900/10 dark:ring-white/15"
                     loading="lazy"
                   />
                 ) : (
@@ -254,12 +257,12 @@ export const FeaturesShowcase: React.FC = () => {
                     ariaLabel={`${activeFeature.title} 3D illustration`}
                     cameraPosition={[0, 0, 3.6]}
                     fallback={
-                      <div className="flex h-full items-center justify-center bg-slate-950 text-sky-400">
+                      <div className="sara-canvas-stage flex h-full w-full items-center justify-center rounded-2xl text-[#4f6ef7] dark:text-sky-400">
                         <ShieldCheck className="h-12 w-12" aria-hidden="true" />
                       </div>
                     }
                   >
-                    <LazyFeatureVignette3D variant={activeFeature.vignette} />
+                    <LazyFeatureVignette3D variant={activeFeature.vignette} isDark={isDark} />
                   </SceneCanvas>
                 )}
               </div>

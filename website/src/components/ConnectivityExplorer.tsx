@@ -5,6 +5,7 @@ import { SceneCanvas } from './three/SceneCanvas';
 import { type ConnectivityMode } from './three/ConnectivityNetwork3D';
 import { DeviceFallbackView } from './three/DeviceFallbackView';
 import { useMotionPreferences } from '../context/MotionContext';
+import { useTheme } from '../context/ThemeContext';
 
 const LazyConnectivityNetwork3D = lazy(() =>
   import('./three/ConnectivityNetwork3D').then((m) => ({ default: m.ConnectivityNetwork3D }))
@@ -68,6 +69,8 @@ const NODES = [
 export const ConnectivityExplorer: React.FC = () => {
   const [mode, setMode] = useState<ConnectivityMode>('lan');
   const { effectiveReducedMotion } = useMotionPreferences();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const activeInfo = CONNECTIVITY_MODES.find((m) => m.id === mode) ?? CONNECTIVITY_MODES[0];
 
   return (
@@ -148,7 +151,7 @@ export const ConnectivityExplorer: React.FC = () => {
             </span>
           </div>
 
-          <div className="relative h-[360px] bg-gradient-to-br from-[#060d1f] via-[#091530] to-[#030712]">
+          <div className="sara-canvas-stage relative h-[360px]">
             <SceneCanvas
               ariaLabel="Interactive 3D topology graph showing Windows Host, Android Client, Browser Client, Signaling Server, STUN, and TURN Relay"
               cameraPosition={[0, 0.08, 5.45]}
@@ -162,7 +165,7 @@ export const ConnectivityExplorer: React.FC = () => {
                 />
               }
             >
-              <LazyConnectivityNetwork3D mode={mode} />
+              <LazyConnectivityNetwork3D mode={mode} isDark={isDark} />
             </SceneCanvas>
           </div>
         </div>

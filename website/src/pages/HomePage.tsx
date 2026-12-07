@@ -21,6 +21,7 @@ import { ConnectivityExplorer } from '../components/ConnectivityExplorer';
 import { FeaturesShowcase } from '../components/FeaturesShowcase';
 import { DownloadCenterSection } from '../components/DownloadCenterSection';
 import { useMotionPreferences } from '../context/MotionContext';
+import { useTheme } from '../context/ThemeContext';
 
 const LazyHeroDevicesScene = lazy(() =>
   import('../components/three/HeroDevicesScene').then((m) => ({ default: m.HeroDevicesScene }))
@@ -92,6 +93,8 @@ const VERIFIED_SHOWCASE = [
 export const HomePage: React.FC = () => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { effectiveReducedMotion } = useMotionPreferences();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
 
   useEffect(() => {
     if (effectiveReducedMotion || !rootRef.current) return undefined;
@@ -191,7 +194,7 @@ export const HomePage: React.FC = () => {
             {/* Right Interactive 3D PC + Smartphone Stage + Floating Platform Stack */}
             <div className="lg:col-span-6">
               <div className="luxury-card relative overflow-hidden p-2.5">
-                <div className="relative h-[340px] overflow-hidden rounded-[18px] bg-gradient-to-br from-[#060f23] via-[#0a1836] to-[#040917] sm:h-[400px]">
+                <div className="sara-canvas-stage relative h-[340px] overflow-hidden rounded-[18px] sm:h-[400px]">
                   <SceneCanvas
                     ariaLabel="Interactive 3D scene depicting a metallic Windows workstation and floating Android smartphone exchanging encrypted WebRTC video and control packets"
                     cameraPosition={[0.1, 0.25, 5.4]}
@@ -206,7 +209,7 @@ export const HomePage: React.FC = () => {
                       />
                     }
                   >
-                    <LazyHeroDevicesScene />
+                    <LazyHeroDevicesScene isDark={isDark} />
                   </SceneCanvas>
                 </div>
 
@@ -348,11 +351,11 @@ export const HomePage: React.FC = () => {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {VERIFIED_SHOWCASE.map((shot) => (
             <figure key={shot.src} className="gsap-reveal luxury-card flex flex-col overflow-hidden p-4">
-              <div className="overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-slate-950 p-1.5 dark:border-slate-800">
+              <div className="sara-canvas-stage flex h-56 items-center justify-center overflow-hidden rounded-2xl p-3">
                 <img
                   src={shot.src}
                   alt={shot.title}
-                  className="h-52 w-full rounded-xl object-contain"
+                  className="max-h-full max-w-full rounded-xl object-contain shadow-lg ring-1 ring-slate-900/10 dark:ring-white/15"
                   loading="lazy"
                 />
               </div>

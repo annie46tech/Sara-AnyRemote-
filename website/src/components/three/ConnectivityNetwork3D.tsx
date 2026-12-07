@@ -8,6 +8,7 @@ export type ConnectivityMode = 'lan' | 'p2p' | 'turn';
 
 interface ConnectivityNetwork3DProps {
   mode: ConnectivityMode;
+  isDark?: boolean;
 }
 
 const NODE_POSITIONS: Record<string, [number, number, number]> = {
@@ -31,8 +32,9 @@ const NodeBadgeSprite: React.FC<{
   text: string;
   position: [number, number, number];
   active: boolean;
+  isDark: boolean;
   accent?: string;
-}> = ({ text, position, active, accent = '#38bdf8' }) => {
+}> = ({ text, position, active, isDark, accent = '#38bdf8' }) => {
   const texture = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
@@ -42,15 +44,26 @@ const NodeBadgeSprite: React.FC<{
     if (!ctx) return null;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.62)';
-    ctx.strokeStyle = active ? accent : 'rgba(100, 116, 139, 0.45)';
+    if (isDark) {
+      ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.68)';
+      ctx.strokeStyle = active ? accent : 'rgba(100, 116, 139, 0.45)';
+    } else {
+      ctx.fillStyle = active ? 'rgba(255, 255, 255, 0.96)' : 'rgba(241, 245, 249, 0.9)';
+      ctx.strokeStyle = active ? accent : 'rgba(148, 163, 184, 0.55)';
+    }
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.roundRect(12, 10, 336, 52, 26);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = active ? '#f8fafc' : '#94a3b8';
+    ctx.fillStyle = isDark
+      ? active
+        ? '#f8fafc'
+        : '#94a3b8'
+      : active
+        ? '#0f172a'
+        : '#475569';
     ctx.font = 'bold 24px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -60,7 +73,7 @@ const NodeBadgeSprite: React.FC<{
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
-  }, [text, active, accent]);
+  }, [text, active, isDark, accent]);
 
   useEffect(() => {
     return () => {
@@ -76,7 +89,10 @@ const NodeBadgeSprite: React.FC<{
   );
 };
 
-export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mode }) => {
+export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({
+  mode,
+  isDark = false,
+}) => {
   const groupRef = useRef<THREE.Group>(null);
   const packetRef = useRef<THREE.Mesh>(null);
   const packetSecondaryRef = useRef<THREE.Mesh>(null);
@@ -150,49 +166,83 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
     }
   });
 
-  const activeColor = mode === 'lan' ? '#34d399' : mode === 'p2p' ? '#38bdf8' : '#f59e0b';
+  const activeColor =
+    mode === 'lan'
+      ? isDark
+        ? '#34d399'
+        : '#10b981'
+      : mode === 'p2p'
+        ? isDark
+          ? '#38bdf8'
+          : '#4f6ef7'
+        : isDark
+          ? '#f59e0b'
+          : '#d97706';
+
+  const bodyColor = isDark ? '#1e293b' : '#e2e8f0';
+  const screenColor = isDark ? '#0284c7' : '#38bdf8';
+  const inactiveRelayColor = isDark ? '#475569' : '#c7d2fe';
+  const inactiveRelayEmissive = isDark ? '#1e293b' : '#6366f1';
 
   return (
     <>
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[3, 4, 5]} intensity={1.4} color="#f8fafc" />
-      <pointLight position={[0, 0, 3]} intensity={2.1} color={activeColor} distance={9} />
+      <ambientLight intensity={isDark ? 0.85 : 1.4} />
+      <directionalLight position={[3, 4, 5]} intensity={isDark ? 1.4 : 1.9} color="#ffffff" />
+      <pointLight position={[0, 0, 3]} intensity={isDark ? 2.1 : 1.3} color={activeColor} distance={9} />
 
       <group ref={groupRef}>
         {/* Windows Host Node */}
         <group position={NODE_POSITIONS.host}>
           <RoundedPanel args={[0.72, 0.5, 0.28]} radius={0.05}>
-            <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
+            <meshStandardMaterial color={bodyColor} metalness={isDark ? 0.85 : 0.35} roughness={0.25} />
           </RoundedPanel>
           <mesh position={[0, 0, 0.15]}>
             <planeGeometry args={[0.58, 0.38]} />
-            <meshStandardMaterial color="#0284c7" emissive="#38bdf8" emissiveIntensity={0.65} />
+            <meshStandardMaterial color={screenColor} emissive="#4f6ef7" emissiveIntensity={isDark ? 0.55 : 0.28} />
           </mesh>
-          <NodeBadgeSprite text="Windows Host" position={[0, -0.45, 0.15]} active accent="#38bdf8" />
+          <NodeBadgeSprite
+            text="Windows Host"
+            position={[0, -0.45, 0.15]}
+            active
+            isDark={isDark}
+            accent={isDark ? '#38bdf8' : '#4f6ef7'}
+          />
         </group>
 
         {/* Android Client Node */}
         <group position={NODE_POSITIONS.android}>
           <RoundedPanel args={[0.36, 0.62, 0.12]} radius={0.05}>
-            <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.25} />
+            <meshStandardMaterial color={isDark ? '#0f172a' : '#f1f5f9'} metalness={isDark ? 0.8 : 0.35} roughness={0.25} />
           </RoundedPanel>
           <mesh position={[0, 0, 0.065]}>
             <planeGeometry args={[0.28, 0.5]} />
-            <meshStandardMaterial color="#0ea5e9" emissive="#38bdf8" emissiveIntensity={0.65} />
+            <meshStandardMaterial color="#0ea5e9" emissive="#38bdf8" emissiveIntensity={isDark ? 0.65 : 0.3} />
           </mesh>
-          <NodeBadgeSprite text="Android Client" position={[0, 0.52, 0.15]} active accent="#38bdf8" />
+          <NodeBadgeSprite
+            text="Android Client"
+            position={[0, 0.52, 0.15]}
+            active
+            isDark={isDark}
+            accent={isDark ? '#38bdf8' : '#0284c7'}
+          />
         </group>
 
         {/* Browser Client Node */}
         <group position={NODE_POSITIONS.browser}>
           <RoundedPanel args={[0.62, 0.42, 0.16]} radius={0.05}>
-            <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
+            <meshStandardMaterial color={bodyColor} metalness={isDark ? 0.8 : 0.35} roughness={0.28} />
           </RoundedPanel>
           <mesh position={[0, 0, 0.085]}>
             <planeGeometry args={[0.5, 0.3]} />
-            <meshStandardMaterial color="#334155" emissive="#38bdf8" emissiveIntensity={0.45} />
+            <meshStandardMaterial color={isDark ? '#334155' : '#818cf8'} emissive="#38bdf8" emissiveIntensity={isDark ? 0.45 : 0.25} />
           </mesh>
-          <NodeBadgeSprite text="Browser Client" position={[0, -0.42, 0.15]} active accent="#38bdf8" />
+          <NodeBadgeSprite
+            text="Browser Client"
+            position={[0, -0.42, 0.15]}
+            active
+            isDark={isDark}
+            accent={isDark ? '#38bdf8' : '#7c3aed'}
+          />
         </group>
 
         {/* Signaling Server Node */}
@@ -200,10 +250,10 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
           <mesh>
             <octahedronGeometry args={[0.25, 0]} />
             <meshStandardMaterial
-              color={mode === 'lan' ? '#475569' : '#818cf8'}
-              emissive={mode === 'lan' ? '#1e293b' : '#6366f1'}
-              emissiveIntensity={mode === 'lan' ? 0.2 : 0.85}
-              metalness={0.75}
+              color={mode === 'lan' ? inactiveRelayColor : '#818cf8'}
+              emissive={mode === 'lan' ? inactiveRelayEmissive : '#6366f1'}
+              emissiveIntensity={mode === 'lan' ? (isDark ? 0.2 : 0.12) : 0.75}
+              metalness={0.55}
               roughness={0.2}
             />
           </mesh>
@@ -211,7 +261,8 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
             text="Signaling (WSS)"
             position={[0, 0.42, 0.15]}
             active={mode !== 'lan'}
-            accent="#818cf8"
+            isDark={isDark}
+            accent={isDark ? '#818cf8' : '#4f6ef7'}
           />
         </group>
 
@@ -220,18 +271,19 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
           <mesh>
             <icosahedronGeometry args={[0.22, 0]} />
             <meshStandardMaterial
-              color={mode === 'p2p' ? '#38bdf8' : '#334155'}
-              emissive={mode === 'p2p' ? '#0ea5e9' : '#0f172a'}
-              emissiveIntensity={mode === 'p2p' ? 0.9 : 0.15}
-              metalness={0.8}
-              roughness={0.25}
+              color={mode === 'p2p' ? '#38bdf8' : inactiveRelayColor}
+              emissive={mode === 'p2p' ? '#0ea5e9' : inactiveRelayEmissive}
+              emissiveIntensity={mode === 'p2p' ? 0.85 : isDark ? 0.15 : 0.1}
+              metalness={0.55}
+              roughness={0.22}
             />
           </mesh>
           <NodeBadgeSprite
             text="STUN"
             position={[0, -0.38, 0.15]}
             active={mode === 'p2p'}
-            accent="#38bdf8"
+            isDark={isDark}
+            accent={isDark ? '#38bdf8' : '#4f6ef7'}
           />
         </group>
 
@@ -240,10 +292,10 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
           <mesh>
             <dodecahedronGeometry args={[0.25, 0]} />
             <meshStandardMaterial
-              color={mode === 'turn' ? '#fbbf24' : '#334155'}
-              emissive={mode === 'turn' ? '#f59e0b' : '#0f172a'}
-              emissiveIntensity={mode === 'turn' ? 0.95 : 0.15}
-              metalness={0.75}
+              color={mode === 'turn' ? '#fbbf24' : inactiveRelayColor}
+              emissive={mode === 'turn' ? '#f59e0b' : inactiveRelayEmissive}
+              emissiveIntensity={mode === 'turn' ? 0.85 : isDark ? 0.15 : 0.1}
+              metalness={0.55}
               roughness={0.22}
             />
           </mesh>
@@ -251,34 +303,35 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
             text="TURN Fallback"
             position={[0, -0.44, 0.15]}
             active={mode === 'turn'}
-            accent="#fbbf24"
+            isDark={isDark}
+            accent="#f59e0b"
           />
         </group>
 
         {/* Connection Tubes */}
         <mesh geometry={tubes.lanHostAndroid}>
-          <meshBasicMaterial color="#34d399" transparent opacity={mode === 'lan' ? 0.85 : 0.14} />
+          <meshBasicMaterial color={isDark ? '#34d399' : '#10b981'} transparent opacity={mode === 'lan' ? 0.9 : 0.2} />
         </mesh>
         <mesh geometry={tubes.lanHostBrowser}>
-          <meshBasicMaterial color="#34d399" transparent opacity={mode === 'lan' ? 0.55 : 0.12} />
+          <meshBasicMaterial color={isDark ? '#34d399' : '#10b981'} transparent opacity={mode === 'lan' ? 0.65 : 0.18} />
         </mesh>
         <mesh geometry={tubes.hostSignaling}>
-          <meshBasicMaterial color="#818cf8" transparent opacity={mode === 'lan' ? 0.14 : 0.65} />
+          <meshBasicMaterial color={isDark ? '#818cf8' : '#4f6ef7'} transparent opacity={mode === 'lan' ? 0.22 : 0.72} />
         </mesh>
         <mesh geometry={tubes.signalingAndroid}>
-          <meshBasicMaterial color="#818cf8" transparent opacity={mode === 'lan' ? 0.14 : 0.65} />
+          <meshBasicMaterial color={isDark ? '#818cf8' : '#4f6ef7'} transparent opacity={mode === 'lan' ? 0.22 : 0.72} />
         </mesh>
         <mesh geometry={tubes.hostStun}>
-          <meshBasicMaterial color="#38bdf8" transparent opacity={mode === 'p2p' ? 0.85 : 0.15} />
+          <meshBasicMaterial color={isDark ? '#38bdf8' : '#0284c7'} transparent opacity={mode === 'p2p' ? 0.88 : 0.2} />
         </mesh>
         <mesh geometry={tubes.stunAndroid}>
-          <meshBasicMaterial color="#38bdf8" transparent opacity={mode === 'p2p' ? 0.85 : 0.15} />
+          <meshBasicMaterial color={isDark ? '#38bdf8' : '#0284c7'} transparent opacity={mode === 'p2p' ? 0.88 : 0.2} />
         </mesh>
         <mesh geometry={tubes.hostTurn}>
-          <meshBasicMaterial color="#f59e0b" transparent opacity={mode === 'turn' ? 0.85 : 0.14} />
+          <meshBasicMaterial color="#f59e0b" transparent opacity={mode === 'turn' ? 0.9 : 0.2} />
         </mesh>
         <mesh geometry={tubes.turnAndroid}>
-          <meshBasicMaterial color="#f59e0b" transparent opacity={mode === 'turn' ? 0.85 : 0.14} />
+          <meshBasicMaterial color="#f59e0b" transparent opacity={mode === 'turn' ? 0.9 : 0.2} />
         </mesh>
 
         {/* Active Flow Pulse Spheres */}
@@ -289,7 +342,7 @@ export const ConnectivityNetwork3D: React.FC<ConnectivityNetwork3DProps> = ({ mo
         {mode !== 'lan' && (
           <mesh ref={packetSecondaryRef} position={NODE_POSITIONS.signaling}>
             <sphereGeometry args={[0.05, 12, 12]} />
-            <meshBasicMaterial color="#a5b4fc" />
+            <meshBasicMaterial color={isDark ? '#a5b4fc' : '#4f6ef7'} />
           </mesh>
         )}
       </group>

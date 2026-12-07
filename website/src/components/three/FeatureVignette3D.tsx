@@ -7,9 +7,10 @@ export type VignetteVariant = 'security' | 'pipeline' | 'diagnostics';
 
 interface FeatureVignette3DProps {
   variant: VignetteVariant;
+  isDark?: boolean;
 }
 
-export const FeatureVignette3D: React.FC<FeatureVignette3DProps> = ({ variant }) => {
+export const FeatureVignette3D: React.FC<FeatureVignette3DProps> = ({ variant, isDark = false }) => {
   const outerRef = useRef<THREE.Group>(null);
   const innerRef = useRef<THREE.Mesh>(null);
   const { effectiveReducedMotion } = useMotionPreferences();
@@ -27,22 +28,32 @@ export const FeatureVignette3D: React.FC<FeatureVignette3DProps> = ({ variant })
   });
 
   const accent =
-    variant === 'security' ? '#34d399' : variant === 'diagnostics' ? '#a5b4fc' : '#38bdf8';
+    variant === 'security'
+      ? isDark
+        ? '#34d399'
+        : '#10b981'
+      : variant === 'diagnostics'
+        ? isDark
+          ? '#a5b4fc'
+          : '#6366f1'
+        : isDark
+          ? '#38bdf8'
+          : '#4f6ef7';
 
   return (
     <>
-      <ambientLight intensity={0.75} />
-      <directionalLight position={[2.5, 3, 4]} intensity={1.5} color="#f8fafc" />
-      <pointLight position={[-2, -1, 2]} intensity={2.2} color={accent} distance={7} />
+      <ambientLight intensity={isDark ? 0.75 : 1.15} />
+      <directionalLight position={[2.5, 3, 4]} intensity={isDark ? 1.5 : 1.9} color="#ffffff" />
+      <pointLight position={[-2, -1, 2]} intensity={isDark ? 2.2 : 1.6} color={accent} distance={7} />
 
       <group ref={outerRef}>
         <mesh>
           <torusGeometry args={[1.05, 0.045, 16, 48]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
+          <meshStandardMaterial color={isDark ? '#94a3b8' : '#cbd5e1'} metalness={0.85} roughness={0.18} />
         </mesh>
         <mesh rotation={[Math.PI / 3, 0.4, 0]}>
           <torusGeometry args={[0.82, 0.028, 12, 42]} />
-          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.65} />
+          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={isDark ? 0.65 : 0.35} />
         </mesh>
         <mesh ref={innerRef}>
           {variant === 'security' ? (
@@ -53,11 +64,11 @@ export const FeatureVignette3D: React.FC<FeatureVignette3DProps> = ({ variant })
             <boxGeometry args={[0.58, 0.58, 0.58]} />
           )}
           <meshStandardMaterial
-            color="#0f172a"
+            color={isDark ? '#0f172a' : '#e0e7ff'}
             emissive={accent}
-            emissiveIntensity={0.55}
-            metalness={0.85}
-            roughness={0.18}
+            emissiveIntensity={isDark ? 0.55 : 0.32}
+            metalness={isDark ? 0.85 : 0.45}
+            roughness={0.22}
             wireframe={variant === 'diagnostics'}
           />
         </mesh>

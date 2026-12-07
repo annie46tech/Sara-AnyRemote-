@@ -118,11 +118,13 @@ export const FeaturesPage: React.FC = () => {
               </div>
               <div className="lg:col-span-6">
                 <div className="surface-card overflow-hidden p-3">
-                  <img
-                    src={tab.screenshot}
-                    alt={tab.screenshotAlt}
-                    className="max-h-[420px] w-full rounded-lg bg-slate-950 object-contain"
-                  />
+                  <div className="sara-canvas-stage flex items-center justify-center rounded-2xl p-4">
+                    <img
+                      src={tab.screenshot}
+                      alt={tab.screenshotAlt}
+                      className="max-h-[400px] w-auto max-w-full rounded-xl object-contain shadow-xl ring-1 ring-slate-900/10 dark:ring-white/15"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
