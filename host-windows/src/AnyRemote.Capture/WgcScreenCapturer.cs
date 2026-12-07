@@ -80,7 +80,8 @@ public sealed class WgcScreenCapturer : IScreenCapturer
     public void SetTargetFps(int fps)
     {
         int clamped = Math.Clamp(fps, 10, 120);
-        _minFrameIntervalTicks = TimeSpan.FromSeconds(1.0 / clamped).Ticks;
+        // Allow 15% VSync arrival jitter so 60Hz frames arriving slightly early aren't dropped to 30fps
+        _minFrameIntervalTicks = (long)(TimeSpan.FromSeconds(1.0 / clamped).Ticks * 0.85);
     }
 
     public void Start(bool captureCursor = true)

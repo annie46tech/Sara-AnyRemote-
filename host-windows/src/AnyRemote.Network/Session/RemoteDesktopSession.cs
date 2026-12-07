@@ -87,6 +87,12 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
 
     public void RequestKeyframe() => _encoder?.RequestKeyframe();
 
+    public void UpdateQualityLimits(int maxHeight, int fps, int maxBitrateKbps, bool autoAdapt)
+    {
+        _abr?.UpdateUserLimits(maxHeight, fps, maxBitrateKbps, autoAdapt);
+        _capturer?.SetTargetFps(fps);
+    }
+
     public event Action<ActiveSessionInfo>? StatsUpdated;
     public event Action<string>? IceCandidateReady;
     public event Action<string, string>? ClipboardTextReceived;

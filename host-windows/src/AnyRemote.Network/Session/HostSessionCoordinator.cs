@@ -96,6 +96,13 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
 
     public void RequestActiveSessionKeyframe() => _activeSession?.RequestKeyframe();
 
+    public void ApplyActiveQualitySettings()
+        => _activeSession?.UpdateQualityLimits(
+            _settings.MaxResolutionHeight,
+            _settings.TargetFps,
+            _settings.MaxBitrateKbps,
+            _settings.AdaptiveQuality);
+
     public void ReleaseAllInputs() => _inputInjector.ReleaseAllInputs();
 
     public static bool ShouldPromptForSession(TrustedDevice peer, HostSettings settings)

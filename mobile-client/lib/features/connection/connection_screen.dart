@@ -164,7 +164,7 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('Stream & Security', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      Text('Performance & Security', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                       const Spacer(),
                       if (session.dtlsVerified)
                         const Row(
@@ -172,7 +172,7 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                           children: [
                             Icon(Icons.lock_rounded, size: 15, color: AppColors.success),
                             SizedBox(width: 4),
-                            Text('DTLS-SRTP + Ed25519', style: TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w600)),
+                            Text('Encrypted Link', style: TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w600)),
                           ],
                         ),
                     ],
@@ -205,16 +205,16 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Stream Target', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Performance Mode', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _presetChip(ctrl, 0, 'Auto 1080p60', 1080, 60, true),
-                      _presetChip(ctrl, 1, '1080p 60fps', 1080, 60, false),
-                      _presetChip(ctrl, 2, '720p 60fps', 720, 60, false),
-                      _presetChip(ctrl, 3, '1080p 30fps', 1080, 30, false),
+                      _presetChip(ctrl, 0, 'Auto Smooth', 1080, 60, true),
+                      _presetChip(ctrl, 1, 'HD 60 FPS', 1080, 60, false),
+                      _presetChip(ctrl, 2, 'Data Saver (720p)', 720, 60, false),
+                      _presetChip(ctrl, 3, 'Battery Saver (30 FPS)', 1080, 30, false),
                     ],
                   ),
                 ],

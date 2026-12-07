@@ -128,7 +128,8 @@ public sealed class HardwareVideoEncoder : IDisposable
 
             if (_transform is not null && _width == width && _height == height && _fps == fps)
             {
-                SetBitrate(bitrateKbps);
+                if (_bitrateKbps != bitrateKbps)
+                    SetBitrate(bitrateKbps);
                 return;
             }
 

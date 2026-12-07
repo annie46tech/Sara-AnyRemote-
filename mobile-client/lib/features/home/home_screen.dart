@@ -403,8 +403,8 @@ class _CloudStatusChip extends StatelessWidget {
             Expanded(
               child: Text(
                 configured
-                    ? 'Cloud WAN Ready ($hostLabel)'
-                    : 'Wi-Fi LAN Mode • Tap to configure Cloud WAN',
+                    ? 'Remote Access Ready ($hostLabel)'
+                    : 'Same Wi-Fi Ready • Tap to add Cloud Server',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(

@@ -96,6 +96,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _actionFeedback = string.Empty;
     [ObservableProperty] private bool _hasActionFeedback;
     [ObservableProperty] private string _recentLogsText = "Waiting for diagnostic events...";
+    [ObservableProperty] private string _activePresetSummary = "Smooth 1080p · 60 FPS · Auto Bitrate";
 
     public ObservableCollection<string> AvailableMonitors { get; } = [];
     public ObservableCollection<TrustedDeviceItem> PairedDevices { get; } = [];
@@ -175,6 +176,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _ => 1
         };
         SelectedFpsIndex = s.TargetFps <= 30 ? 1 : 0;
+        UpdateActivePresetSummary();
         SelectedCodecIndex = s.PreferredCodec == PreferredVideoCodec.Hevc ? 1 : 0;
         SelectedBackendIndex = s.PreferredEncoderBackend switch
         {
@@ -308,6 +310,42 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void ApplyQualityPreset(string preset)
+    {
+        switch (preset)
+        {
+            case "smooth":
+                SelectedResolutionIndex = 0; // 1080p
+                SelectedFpsIndex = 0;        // 60 FPS
+                SelectedBitrateIndex = 2;    // 10 Mbps
+                AdaptiveQuality = true;
+                break;
+            case "balanced":
+                SelectedResolutionIndex = 0; // 1080p
+                SelectedFpsIndex = 1;        // 30 FPS
+                SelectedBitrateIndex = 1;    // 8 Mbps
+                AdaptiveQuality = true;
+                break;
+            case "datasaver":
+                SelectedResolutionIndex = 1; // 720p
+                SelectedFpsIndex = 1;        // 30 FPS
+                SelectedBitrateIndex = 0;    // 4 Mbps
+                AdaptiveQuality = true;
+                break;
+        }
+        SavePreferences();
+        ShowFeedback($"Preset applied: {ActivePresetSummary}");
+    }
+
+    private void UpdateActivePresetSummary()
+    {
+        string res = SelectedResolutionIndex switch { 3 => "4K", 2 => "1440p", 1 => "720p", _ => "1080p" };
+        string fps = SelectedFpsIndex == 1 ? "30 FPS" : "60 FPS";
+        string cap = SelectedBitrateIndex switch { 0 => "4 Mbps", 1 => "8 Mbps", 3 => "16 Mbps", 4 => "25 Mbps", _ => "10 Mbps" };
+        ActivePresetSummary = AdaptiveQuality ? $"{res} · {fps} · Auto ({cap} max)" : $"{res} · {fps} · Fixed ({cap})";
+    }
+
+    [RelayCommand]
     private void SavePreferences()
     {
         var s = _coordinator.Settings;
@@ -359,6 +397,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         s.RequireSessionConfirmation = RequireSessionConfirmation;
         s.ShowActiveSessionBanner = ShowActiveSessionBanner;
         s.SignalingServerUrl = SignalingServerUrl.Trim();
+        _coordinator.ApplyActiveQualitySettings();
+        UpdateActivePresetSummary();
         _ = Task.Run(() => s.Save());
         ShowFeedback("Settings saved");
     }

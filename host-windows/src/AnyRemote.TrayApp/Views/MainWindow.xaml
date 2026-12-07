@@ -542,181 +542,196 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Streaming & Host Preferences -->
+                <!-- Quick Performance & Simple Controls -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Text="Streaming &amp; Host Settings" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding HardwareEncoderSummary}" FontSize="11" Foreground="{DynamicResource OnlineBrush}" Margin="0,0,0,12"/>
+                        <TextBlock Text="Performance &amp; Preferences" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,3"/>
+                        <TextBlock FontSize="11" Foreground="{DynamicResource OnlineBrush}" Margin="0,0,0,10">
+                            <Run Text="{Binding ActivePresetSummary, Mode=OneWay}"/>
+                            <Run Text="  •  "/>
+                            <Run Text="{Binding HardwareEncoderSummary, Mode=OneWay}"/>
+                        </TextBlock>
 
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="PC Display Name" VerticalAlignment="Center" FontSize="13"/>
-                            <TextBox Grid.Column="1" Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}"/>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="176"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Capture Display" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableMonitors}"
-                                      SelectedIndex="{Binding SelectedMonitorOptionIndex}"/>
-                            <Button Grid.Column="2" Content="Refresh" Style="{StaticResource SecondaryButton}"
-                                    Padding="9,6" Margin="6,0,0,0" FontSize="11"
-                                    Command="{Binding RefreshMonitorsCommand}"/>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Stream Resolution" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedResolutionIndex}">
-                                <ComboBoxItem Content="1080p (Recommended v1)"/>
-                                <ComboBoxItem Content="720p (Low Bandwidth)"/>
-                                <ComboBoxItem Content="1440p (Optional)"/>
-                                <ComboBoxItem Content="4K 2160p (Optional)"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Target Frame Rate" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedFpsIndex}">
-                                <ComboBoxItem Content="60 FPS"/>
-                                <ComboBoxItem Content="30 FPS"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Max Stream Bitrate" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedBitrateIndex}">
-                                <ComboBoxItem Content="4 Mbps (Low Bandwidth)"/>
-                                <ComboBoxItem Content="8 Mbps (Balanced)"/>
-                                <ComboBoxItem Content="10 Mbps (Recommended)"/>
-                                <ComboBoxItem Content="16 Mbps (High Fidelity)"/>
-                                <ComboBoxItem Content="25 Mbps (Ultra LAN)"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Video Codec" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedCodecIndex}">
-                                <ComboBoxItem Content="H.264 (Mandatory v1)"/>
-                                <ComboBoxItem Content="HEVC (Optional)"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Encoder Backend" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedBackendIndex}">
-                                <ComboBoxItem Content="Auto (HW Priority)"/>
-                                <ComboBoxItem Content="AMD AMF"/>
-                                <ComboBoxItem Content="NVIDIA NVENC"/>
-                                <ComboBoxItem Content="Intel Quick Sync"/>
-                                <ComboBoxItem Content="Software MFT"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Network / Signaling Mode" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedConnectivityModeIndex}">
-                                <ComboBoxItem Content="LAN Only (Offline Signaling)"/>
-                                <ComboBoxItem Content="Local Dev (ws:// / wss://)"/>
-                                <ComboBoxItem Content="Cloud Staging (WSS Only)"/>
-                                <ComboBoxItem Content="Production (WSS Only)"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="220"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Idle Auto-Disconnect" VerticalAlignment="Center" FontSize="13"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedIdleTimeoutIndex}">
-                                <ComboBoxItem Content="Never"/>
-                                <ComboBoxItem Content="After 5 minutes"/>
-                                <ComboBoxItem Content="After 15 minutes"/>
-                                <ComboBoxItem Content="After 30 minutes"/>
-                            </ComboBox>
-                        </Grid>
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <Button Content="Smooth (1080p 60fps)" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding ApplyQualityPresetCommand}" CommandParameter="smooth"
+                                    Margin="0,0,6,0" FontSize="11" Padding="8,8"/>
+                            <Button Content="Balanced (1080p 30fps)" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding ApplyQualityPresetCommand}" CommandParameter="balanced"
+                                    Margin="3,0,3,0" FontSize="11" Padding="8,8"/>
+                            <Button Content="Data Saver (720p 30fps)" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding ApplyQualityPresetCommand}" CommandParameter="datasaver"
+                                    Margin="6,0,0,0" FontSize="11" Padding="8,8"/>
+                        </UniformGrid>
 
                         <CheckBox Content="Allow remote mouse &amp; keyboard control (uncheck for View-Only)" IsChecked="{Binding AllowRemoteInput}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Show mouse cursor in remote stream" IsChecked="{Binding CaptureCursor}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Adaptive Bitrate &amp; Resolution" IsChecked="{Binding AdaptiveQuality}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Require confirmation before each remote session" IsChecked="{Binding RequireSessionConfirmation}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Allow clipboard text transfer" IsChecked="{Binding AllowClipboardSync}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Show active-session privacy indicator" IsChecked="{Binding ShowActiveSessionBanner}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,0,0,12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <CheckBox Content="Ask before connecting untrusted devices" IsChecked="{Binding RequireSessionConfirmation}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <CheckBox Content="Start automatically with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,0,0,12" Foreground="{DynamicResource TextPrimaryBrush}"/>
 
-                        <TextBlock Text="Signaling Server URL" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
-                        <TextBox Text="{Binding SignalingServerUrl}" Margin="0,0,0,12"/>
+                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,2,0,10"/>
 
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Button Content="Save Settings" Style="{StaticResource PrimaryButton}" Command="{Binding SavePreferencesCommand}" Margin="0,0,8,0"/>
-                            <Button Grid.Column="1" Content="Reconnect Signaling" Style="{StaticResource SecondaryButton}" Command="{Binding ReconnectSignalingCommand}"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
+                        <Expander Header="Advanced Settings, Display &amp; Diagnostics" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold">
+                            <StackPanel Margin="0,12,0,0">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="PC Display Name" VerticalAlignment="Center" FontSize="13"/>
+                                    <TextBox Grid.Column="1" Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Grid>
 
-                <!-- Safety & Live Diagnostics Tools Card -->
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="Safety Tools &amp; Live Activity Logs" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,10"/>
-                        <WrapPanel Margin="0,0,0,10">
-                            <Button Content="Release Stuck Keys" Style="{StaticResource SecondaryButton}"
-                                    Command="{Binding ReleaseStuckKeysCommand}" Margin="0,0,8,6"/>
-                            <Button Content="Copy Diagnostics" Style="{StaticResource SecondaryButton}"
-                                    Command="{Binding CopyDiagnosticsLogCommand}" Margin="0,0,8,6"/>
-                            <Button Content="Open Logs Folder" Style="{StaticResource SecondaryButton}"
-                                    Command="{Binding OpenLogsFolderCommand}" Margin="0,0,8,6"/>
-                            <Button Content="Refresh Logs" Style="{StaticResource SecondaryButton}"
-                                    Command="{Binding RefreshLogsCommand}" Margin="0,0,0,6"/>
-                        </WrapPanel>
-                        <Expander Header="Recent Host Activity Log" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12">
-                            <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="8" Padding="10" Margin="0,8,0,0">
-                                <TextBox Text="{Binding RecentLogsText, Mode=OneWay}"
-                                         IsReadOnly="True"
-                                         AcceptsReturn="True"
-                                         TextWrapping="NoWrap"
-                                         VerticalScrollBarVisibility="Auto"
-                                         HorizontalScrollBarVisibility="Auto"
-                                         MaxHeight="180"
-                                         FontFamily="Consolas"
-                                         FontSize="11"
-                                         BorderThickness="0"
-                                         Background="Transparent"/>
-                            </Border>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="176"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Capture Display" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableMonitors}"
+                                              SelectedIndex="{Binding SelectedMonitorOptionIndex}"/>
+                                    <Button Grid.Column="2" Content="Refresh" Style="{StaticResource SecondaryButton}"
+                                            Padding="9,6" Margin="6,0,0,0" FontSize="11"
+                                            Command="{Binding RefreshMonitorsCommand}"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Stream Resolution" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedResolutionIndex}">
+                                        <ComboBoxItem Content="1080p (Recommended)"/>
+                                        <ComboBoxItem Content="720p (Low Bandwidth)"/>
+                                        <ComboBoxItem Content="1440p (Optional)"/>
+                                        <ComboBoxItem Content="4K 2160p (Optional)"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Target Frame Rate" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedFpsIndex}">
+                                        <ComboBoxItem Content="60 FPS"/>
+                                        <ComboBoxItem Content="30 FPS"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Max Stream Bitrate" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedBitrateIndex}">
+                                        <ComboBoxItem Content="4 Mbps (Low Bandwidth)"/>
+                                        <ComboBoxItem Content="8 Mbps (Balanced)"/>
+                                        <ComboBoxItem Content="10 Mbps (Recommended)"/>
+                                        <ComboBoxItem Content="16 Mbps (High Fidelity)"/>
+                                        <ComboBoxItem Content="25 Mbps (Ultra LAN)"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Video Codec" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedCodecIndex}">
+                                        <ComboBoxItem Content="H.264 (Compatible)"/>
+                                        <ComboBoxItem Content="HEVC (Optional)"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Encoder Backend" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedBackendIndex}">
+                                        <ComboBoxItem Content="Auto (HW Priority)"/>
+                                        <ComboBoxItem Content="AMD AMF"/>
+                                        <ComboBoxItem Content="NVIDIA NVENC"/>
+                                        <ComboBoxItem Content="Intel Quick Sync"/>
+                                        <ComboBoxItem Content="Software MFT"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Network / Signaling Mode" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedConnectivityModeIndex}">
+                                        <ComboBoxItem Content="LAN Only (Same Wi-Fi)"/>
+                                        <ComboBoxItem Content="Local Dev (ws:// / wss://)"/>
+                                        <ComboBoxItem Content="Cloud Staging (WSS Only)"/>
+                                        <ComboBoxItem Content="Production (WSS Only)"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Idle Auto-Disconnect" VerticalAlignment="Center" FontSize="13"/>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedIdleTimeoutIndex}">
+                                        <ComboBoxItem Content="Never"/>
+                                        <ComboBoxItem Content="After 5 minutes"/>
+                                        <ComboBoxItem Content="After 15 minutes"/>
+                                        <ComboBoxItem Content="After 30 minutes"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <CheckBox Content="Show mouse cursor in remote stream" IsChecked="{Binding CaptureCursor}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <CheckBox Content="Adaptive Bitrate &amp; Resolution" IsChecked="{Binding AdaptiveQuality}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <CheckBox Content="Allow clipboard text transfer" IsChecked="{Binding AllowClipboardSync}" Margin="0,0,0,8" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <CheckBox Content="Show active-session privacy indicator" IsChecked="{Binding ShowActiveSessionBanner}" Margin="0,0,0,12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+                                <TextBlock Text="Signaling Server URL" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding SignalingServerUrl}" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="Save Advanced Settings" Style="{StaticResource PrimaryButton}" Command="{Binding SavePreferencesCommand}" Margin="0,0,8,0"/>
+                                    <Button Grid.Column="1" Content="Reconnect Signaling" Style="{StaticResource SecondaryButton}" Command="{Binding ReconnectSignalingCommand}"/>
+                                </Grid>
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button Content="Release Stuck Keys" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding ReleaseStuckKeysCommand}" Margin="0,0,8,6"/>
+                                    <Button Content="Copy Diagnostics" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding CopyDiagnosticsLogCommand}" Margin="0,0,8,6"/>
+                                    <Button Content="Open Logs Folder" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding OpenLogsFolderCommand}" Margin="0,0,8,6"/>
+                                    <Button Content="Refresh Logs" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding RefreshLogsCommand}" Margin="0,0,0,6"/>
+                                </WrapPanel>
+                                <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="8" Padding="10">
+                                    <TextBox Text="{Binding RecentLogsText, Mode=OneWay}"
+                                             IsReadOnly="True"
+                                             AcceptsReturn="True"
+                                             TextWrapping="NoWrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Auto"
+                                             MaxHeight="150"
+                                             FontFamily="Consolas"
+                                             FontSize="11"
+                                             BorderThickness="0"
+                                             Background="Transparent"/>
+                                </Border>
+                            </StackPanel>
                         </Expander>
                     </StackPanel>
                 </Border>
