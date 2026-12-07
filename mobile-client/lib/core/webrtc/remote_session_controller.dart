@@ -24,6 +24,9 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
   RTCDataChannel? _controlDc;
   RTCDataChannel? _mouseMoveDc;
   Timer? _statsTimer;
+  Timer? _answerHintTimer;
+  Timer? _answerTimeoutTimer;
+  bool _hasTurnServer = false;
 
   DeviceIdentity? _identity;
   TrustedHost? _host;
@@ -131,6 +134,7 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
       );
 
       final configuredIceServers = profile.buildWebRtcIceServers(initialIceServers);
+      _hasTurnServer = hasTurnServerConfig(configuredIceServers);
       final pc = await createPeerConnection({
         'iceServers': configuredIceServers,
         'sdpSemantics': 'unified-plan',
@@ -193,8 +197,11 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
             } else {
               state = state.copyWith(
                 phase: SessionPhase.error,
-                statusText: 'Connection lost',
-                errorMessage: 'WebRTC peer connection failed. Tap Reconnect.',
+                statusText: 'Connection failed',
+                errorMessage: classifyConnectionError(
+                  'WebRTC ICE connection failed.',
+                  hasTurnServer: _hasTurnServer,
+                ),
               );
             }
             break;
@@ -238,6 +245,25 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
         phase: SessionPhase.dtlsConnecting,
         statusText: 'Waiting for Windows host answer...',
       );
+      _cancelNegotiationTimers();
+      _answerHintTimer = Timer(const Duration(milliseconds: 3500), () {
+        if (!_userDisconnected && !_remoteDescSet && state.phase == SessionPhase.dtlsConnecting) {
+          state = state.copyWith(
+            statusText: 'Host awaiting approval — confirm on Windows Host if prompted...',
+          );
+        }
+      });
+      _answerTimeoutTimer = Timer(const Duration(seconds: 20), () {
+        if (!_userDisconnected && !_remoteDescSet) {
+          releaseAllHeldKeys();
+          state = state.copyWith(
+            phase: SessionPhase.error,
+            statusText: 'Host unresponsive',
+            errorMessage: 'Timed out waiting for Windows Host response. Confirm Sara Host is online and paired.',
+          );
+          unawaited(_cleanupConnectionOnly());
+        }
+      });
 
       _startStatsPolling();
     } catch (e) {
@@ -245,7 +271,7 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
       state = state.copyWith(
         phase: SessionPhase.error,
         statusText: 'Connection failed',
-        errorMessage: e.toString(),
+        errorMessage: classifyConnectionError(e.toString(), hasTurnServer: _hasTurnServer),
       );
     }
   }
@@ -349,15 +375,17 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
     try {
       switch (env.type) {
         case 'session_terminate':
+          _cancelNegotiationTimers();
           releaseAllHeldKeys();
           state = state.copyWith(
             phase: SessionPhase.disconnected,
-            statusText: 'Session terminated',
+            statusText: 'Session terminated cleanly',
           );
           await _cleanupConnectionOnly();
           break;
 
         case 'session_rejected':
+          _cancelNegotiationTimers();
           final p = env.plainPayloadJson != null
               ? jsonDecode(env.plainPayloadJson!) as Map<String, dynamic>
               : const <String, dynamic>{};
@@ -370,6 +398,7 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
           break;
 
         case 'session_answer':
+          _cancelNegotiationTimers();
           if (env.sealedPayloadBase64Url == null || env.signatureBase64Url == null) return;
           final msg = 'answer|${env.sessionId}|${env.fromDeviceId}|${env.sealedPayloadBase64Url}|${env.timestampUnix}';
           final verified = await DeviceIdentity.verify(
@@ -525,76 +554,100 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
         int? rttMs;
         int? rxBitrateKbps;
         double? lossPct;
-        String? decImpl;
-        for (final r in reports) {
-          final v = r.values;
-          if (r.type == 'inbound-rtp' && (v['kind'] == 'video' || v['mediaType'] == 'video')) {
-            final fpsStat = v['framesPerSecond'];
-            if (fpsStat is num && fpsStat > 0) {
-              decFps = fpsStat.round();
-            } else if (v['framesDecoded'] is num && dt > 0.2) {
-              final totalFrames = (v['framesDecoded'] as num).toInt();
-              if (totalFrames >= _lastDecodedFrames && _lastDecodedFrames > 0) {
-                decFps = ((totalFrames - _lastDecodedFrames) / dt).round();
-              }
-              _lastDecodedFrames = totalFrames;
-            }
-            if (v['bytesReceived'] is num && dt > 0.2) {
-              final totalBytes = (v['bytesReceived'] as num).toInt();
-              if (totalBytes >= _lastBytesReceived && _lastBytesReceived > 0) {
-                rxBitrateKbps = (((totalBytes - _lastBytesReceived) * 8) / (dt * 1000.0)).round();
-              }
-              _lastBytesReceived = totalBytes;
-            }
-            if (v['packetsReceived'] is num || v['packetsLost'] is num) {
-              final pRecv = (v['packetsReceived'] as num? ?? 0).toInt();
-              final pLost = (v['packetsLost'] as num? ?? 0).toInt();
-              final dRecv = pRecv - _lastPacketsReceived;
-              final dLost = pLost - _lastPacketsLost;
-              if (dRecv + dLost > 0 && _lastPacketsReceived > 0) {
-                lossPct = (dLost.clamp(0, 1000000) / (dRecv + dLost)) * 100.0;
-              }
-              _lastPacketsReceived = pRecv;
-              _lastPacketsLost = pLost;
-            }
-            if (v['frameWidth'] is num && (v['frameWidth'] as num) > 0) {
-              width = (v['frameWidth'] as num).toInt();
-            }
-            if (v['frameHeight'] is num && (v['frameHeight'] as num) > 0) {
-              height = (v['frameHeight'] as num).toInt();
-            }
-            if (v['decoderImplementation'] is String && (v['decoderImplementation'] as String).isNotEmpty) {
-              decImpl = v['decoderImplementation'] as String;
-            }
-          } else if (r.type == 'candidate-pair' && v['nominated'] == true) {
-            final rttSec = v['currentRoundTripTime'];
-            if (rttSec is num) {
-              rttMs = (rttSec * 1000).round();
+          String? decImpl;
+          String? chosenLocalId;
+          String? chosenRemoteId;
+          final candidatesById = <String, String>{};
+          for (final r in reports) {
+            final v = r.values;
+            if ((r.type == 'local-candidate' || r.type == 'remote-candidate') &&
+                v['candidateType'] is String) {
+              candidatesById[r.id] = v['candidateType'] as String;
             }
           }
-        }
-        _lastStatsTime = now;
-        final nextW = width ?? state.width;
-        final nextH = height ?? state.height;
-        final nextFps = decFps ?? state.decoderFps;
-        final nextRtt = rttMs ?? state.rttMs;
-        final nextLoss = lossPct ?? state.lossPercent;
-        final nextBitrate = (rxBitrateKbps != null && rxBitrateKbps > 0) ? rxBitrateKbps : state.bitrateKbps;
-        if (decFps != null || width != null || height != null || rttMs != null || rxBitrateKbps != null || lossPct != null) {
-          debugPrint(
-            '[AnyRemote] Stats: ${nextW}x$nextH decFps=$nextFps hostFps=${state.fps} '
-            'rxKbps=${rxBitrateKbps ?? 0} encCapKbps=${state.bitrateKbps} '
-            'loss=${nextLoss.toStringAsFixed(1)}% rtt=${nextRtt}ms dec=${decImpl ?? "unknown"}',
-          );
-          state = state.copyWith(
-            decoderFps: nextFps,
-            width: nextW,
-            height: nextH,
-            rttMs: nextRtt,
-            lossPercent: nextLoss,
-            bitrateKbps: nextBitrate,
-          );
-        }
+          for (final r in reports) {
+            final v = r.values;
+            if (r.type == 'inbound-rtp' && (v['kind'] == 'video' || v['mediaType'] == 'video')) {
+              final fpsStat = v['framesPerSecond'];
+              if (fpsStat is num && fpsStat > 0) {
+                decFps = fpsStat.round();
+              } else if (v['framesDecoded'] is num && dt > 0.2) {
+                final totalFrames = (v['framesDecoded'] as num).toInt();
+                if (totalFrames >= _lastDecodedFrames && _lastDecodedFrames > 0) {
+                  decFps = ((totalFrames - _lastDecodedFrames) / dt).round();
+                }
+                _lastDecodedFrames = totalFrames;
+              }
+              if (v['bytesReceived'] is num && dt > 0.2) {
+                final totalBytes = (v['bytesReceived'] as num).toInt();
+                if (totalBytes >= _lastBytesReceived && _lastBytesReceived > 0) {
+                  rxBitrateKbps = (((totalBytes - _lastBytesReceived) * 8) / (dt * 1000.0)).round();
+                }
+                _lastBytesReceived = totalBytes;
+              }
+              if (v['packetsReceived'] is num || v['packetsLost'] is num) {
+                final pRecv = (v['packetsReceived'] as num? ?? 0).toInt();
+                final pLost = (v['packetsLost'] as num? ?? 0).toInt();
+                final dRecv = pRecv - _lastPacketsReceived;
+                final dLost = pLost - _lastPacketsLost;
+                if (dRecv + dLost > 0 && _lastPacketsReceived > 0) {
+                  lossPct = (dLost.clamp(0, 1000000) / (dRecv + dLost)) * 100.0;
+                }
+                _lastPacketsReceived = pRecv;
+                _lastPacketsLost = pLost;
+              }
+              if (v['frameWidth'] is num && (v['frameWidth'] as num) > 0) {
+                width = (v['frameWidth'] as num).toInt();
+              }
+              if (v['frameHeight'] is num && (v['frameHeight'] as num) > 0) {
+                height = (v['frameHeight'] as num).toInt();
+              }
+              if (v['decoderImplementation'] is String && (v['decoderImplementation'] as String).isNotEmpty) {
+                decImpl = v['decoderImplementation'] as String;
+              }
+            } else if (r.type == 'candidate-pair' &&
+                (v['nominated'] == true || v['state'] == 'succeeded')) {
+              final rttSec = v['currentRoundTripTime'];
+              if (rttSec is num) {
+                rttMs = (rttSec * 1000).round();
+              }
+              chosenLocalId ??= v['localCandidateId'] as String?;
+              chosenRemoteId ??= v['remoteCandidateId'] as String?;
+            }
+          }
+          String? nextPathLabel;
+          final localType = chosenLocalId != null ? candidatesById[chosenLocalId] : null;
+          final remoteType = chosenRemoteId != null ? candidatesById[chosenRemoteId] : null;
+          if (localType == 'relay' || remoteType == 'relay') {
+            nextPathLabel = 'TURN Relay';
+          } else if (localType == 'srflx' || remoteType == 'srflx') {
+            nextPathLabel = 'P2P STUN';
+          } else if (localType == 'host' || remoteType == 'host') {
+            nextPathLabel = 'LAN Direct';
+          }
+          _lastStatsTime = now;
+          final nextW = width ?? state.width;
+          final nextH = height ?? state.height;
+          final nextFps = decFps ?? state.decoderFps;
+          final nextRtt = rttMs ?? state.rttMs;
+          final nextLoss = lossPct ?? state.lossPercent;
+          final nextBitrate = (rxBitrateKbps != null && rxBitrateKbps > 0) ? rxBitrateKbps : state.bitrateKbps;
+          if (decFps != null || width != null || height != null || rttMs != null || rxBitrateKbps != null || lossPct != null || nextPathLabel != null) {
+            debugPrint(
+              '[AnyRemote] Stats: ${nextW}x$nextH decFps=$nextFps hostFps=${state.fps} '
+              'rxKbps=${rxBitrateKbps ?? 0} encCapKbps=${state.bitrateKbps} '
+              'loss=${nextLoss.toStringAsFixed(1)}% rtt=${nextRtt}ms path=${nextPathLabel ?? state.pathLabel} dec=${decImpl ?? "unknown"}',
+            );
+            state = state.copyWith(
+              decoderFps: nextFps,
+              width: nextW,
+              height: nextH,
+              rttMs: nextRtt,
+              lossPercent: nextLoss,
+              bitrateKbps: nextBitrate,
+              pathLabel: nextPathLabel,
+            );
+          }
       } catch (_) {}
     });
   }
@@ -795,7 +848,15 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
     }
   }
 
+  void _cancelNegotiationTimers() {
+    _answerHintTimer?.cancel();
+    _answerHintTimer = null;
+    _answerTimeoutTimer?.cancel();
+    _answerTimeoutTimer = null;
+  }
+
   Future<void> _cleanupConnectionOnly() async {
+    _cancelNegotiationTimers();
     _statsTimer?.cancel();
     _statsTimer = null;
     await _sigSub?.cancel();
@@ -834,6 +895,37 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
         await renderer.dispose();
       } catch (_) {}
     }
+  }
+
+  static bool hasTurnServerConfig(List<Map<String, dynamic>> iceServers) {
+    for (final s in iceServers) {
+      final urls = s['urls'];
+      if (urls is String && RegExp(r'^turns?:', caseSensitive: false).hasMatch(urls)) {
+        return true;
+      }
+      if (urls is List &&
+          urls.any((u) => u is String && RegExp(r'^turns?:', caseSensitive: false).hasMatch(u))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static String classifyConnectionError(String raw, {required bool hasTurnServer}) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('peer_offline') || lower.contains('target_unavailable') || lower.contains('offline')) {
+      return 'Host offline — Windows Host is not connected to signaling.';
+    }
+    if (lower.contains('no_trust_link') || lower.contains('not paired') || lower.contains('unpaired')) {
+      return 'Pairing required / Device not trusted — pair this device with the Windows Host first.';
+    }
+    if (lower.contains('socketexception') || lower.contains('connection refused') || lower.contains('timed out')) {
+      return 'Server unavailable — check LAN Wi-Fi / signaling URL and ensure the PC host is reachable.';
+    }
+    if ((lower.contains('webrtc') || lower.contains('ice')) && !hasTurnServer) {
+      return 'TURN relay required but unavailable — direct P2P/STUN could not connect and no TURN server is active.';
+    }
+    return raw;
   }
 
   static String? extractDtlsFingerprint(String sdp) {

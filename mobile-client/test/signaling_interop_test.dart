@@ -7,6 +7,7 @@ import 'package:anyremote_mobile/core/crypto/base_codecs.dart';
 import 'package:anyremote_mobile/core/crypto/device_identity.dart';
 import 'package:anyremote_mobile/core/network/lan_signaling_client.dart';
 import 'package:anyremote_mobile/core/protocol/signaling_messages.dart';
+import 'package:anyremote_mobile/core/webrtc/remote_session_controller.dart';
 
 void main() {
   test('DeviceIdentity Crockford ID matches Sara signaling server vector', () async {
@@ -161,5 +162,19 @@ void main() {
     expect(pinned.hostId, hostId.deviceId);
     expect(pinned.hostEd25519Pub, hostId.ed25519PublicKey);
     expect(sigClient.isOpen, isTrue);
+  });
+
+  test('RemoteSessionController classifies TURN absence and LAN/server failures accurately', () {
+    final stunOnly = ConnectivityProfile.localDev(stunUrls: const ['stun:stun.l.google.com:19302'])
+        .buildWebRtcIceServers();
+    expect(RemoteSessionController.hasTurnServerConfig(stunOnly), isFalse);
+    expect(
+      RemoteSessionController.classifyConnectionError('WebRTC ICE connection failed.', hasTurnServer: false),
+      contains('TURN relay required but unavailable'),
+    );
+    expect(
+      RemoteSessionController.classifyConnectionError('SocketException: Connection refused', hasTurnServer: false),
+      contains('Server unavailable'),
+    );
   });
 }
