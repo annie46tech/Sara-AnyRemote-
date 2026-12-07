@@ -28,13 +28,12 @@ interface FeatureBlock {
   metricBadge: string;
   previewImage?: string;
   previewAlt?: string;
-  previewFit?: 'landscape' | 'portrait';
 }
 
 const FEATURE_BLOCKS: FeatureBlock[] = [
   {
     id: 'streaming',
-    eyebrow: '01 • Hardware Video Engine',
+    eyebrow: '01 · Hardware Video Engine',
     title: 'Remote Desktop Streaming',
     description:
       'Windows Graphics Capture acquires desktop surfaces directly on the GPU, converts BGRA to NV12 via Direct3D 11, and feeds Media Foundation hardware encoders (AMD AMF, NVIDIA NVENC, Intel QSV, with software fallback).',
@@ -45,14 +44,13 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     ],
     icon: Cpu,
     vignette: 'pipeline',
-    metricBadge: 'H.264 / HEVC Optional',
+    metricBadge: 'H.264 / HEVC',
     previewImage: '/screenshots/release_fullscreen_notepad.png',
     previewAlt: 'Sara live H.264 remote desktop session stream',
-    previewFit: 'landscape',
   },
   {
     id: 'input-control',
-    eyebrow: '02 • Zero-Stick Virtual HID',
+    eyebrow: '02 · Zero-Stick Virtual HID',
     title: 'Keyboard and Mouse Control',
     description:
       'Mouse movements stream on an unreliable unordered WebRTC channel (`mouse-move`) to avoid head-of-line stalling, while clicks, wheels, Unicode text, and keyboard events travel reliably over the ordered `control` channel.',
@@ -63,14 +61,13 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     ],
     icon: Keyboard,
     vignette: 'pipeline',
-    metricBadge: 'Dual WebRTC DataChannels',
+    metricBadge: 'Dual DataChannels',
     previewImage: '/screenshots/release_conn_desktop.png',
     previewAlt: 'Sara Android mobile session telemetry and stream preset bar',
-    previewFit: 'portrait',
   },
   {
     id: 'cross-platform',
-    eyebrow: '03 • Unified Protocol WireCodec',
+    eyebrow: '03 · Unified Protocol WireCodec',
     title: 'Cross-Platform Connectivity',
     description:
       'Windows Host (`C# / .NET 10`), Android Client (`Flutter`), and Browser Console (`React WebRTC`) speak the exact same compact binary protocol and Ed25519 identity format.',
@@ -81,11 +78,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     ],
     icon: Layers,
     vignette: 'pipeline',
-    metricBadge: 'Windows • Android • Web',
+    metricBadge: 'Win · Android · Web',
   },
   {
     id: 'pairing',
-    eyebrow: '04 • Zero-Trust Verification',
+    eyebrow: '04 · Zero-Trust Verification',
     title: 'Secure Device Pairing',
     description:
       'Every PC and client generates a hardware/OS-backed Ed25519 + X25519 identity pair protected by Windows DPAPI and Android Keystore. Pairing credentials never ride in plaintext.',
@@ -96,11 +93,11 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     ],
     icon: Fingerprint,
     vignette: 'security',
-    metricBadge: 'Ed25519 + HPKE + SAS',
+    metricBadge: 'Ed25519 + HPKE',
   },
   {
     id: 'low-latency',
-    eyebrow: '05 • Sub-Frame Glass-to-Glass',
+    eyebrow: '05 · Sub-Frame Glass-to-Glass',
     title: 'Low-Latency Connections',
     description:
       'Sara minimizes buffering between capture, encode, RTP transport, and decode—choosing Direct LAN first, STUN-assisted P2P second, and TURN only when networks require relaying.',
@@ -115,7 +112,7 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
   },
   {
     id: 'reconnection',
-    eyebrow: '06 • Network Handoff Safety',
+    eyebrow: '06 · Network Handoff Safety',
     title: 'Automatic Reconnection',
     description:
       'When links hitch or interfaces change, Sara releases every pressed key safely, triggers authenticated `ice_restart` negotiation, and restores streaming cleanly without orphaned sessions.',
@@ -130,7 +127,7 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
   },
   {
     id: 'diagnostics',
-    eyebrow: '07 • Real-Time Telemetry',
+    eyebrow: '07 · Real-Time Telemetry',
     title: 'Connection Diagnostics',
     description:
       'Operators and end users get instant transparency into active transport path (`Direct LAN`, `P2P STUN`, `TURN Relay`), RTT, video resolution, decoder FPS, bitrate, packet loss, and DTLS fingerprint state.',
@@ -153,23 +150,31 @@ export const FeaturesShowcase: React.FC = () => {
     <section
       id="product-features"
       aria-labelledby="features-showcase-heading"
-      className="section-shell py-14 lg:py-20"
+      className="section-shell py-16 lg:py-24"
     >
-      <div className="max-w-2xl">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-          Architecture &amp; Capabilities
-        </span>
+      {/* Centered Luxury Section Header */}
+      <div className="mx-auto max-w-2xl text-center">
+        <span className="section-tag">02 · Core Architecture</span>
         <h2
           id="features-showcase-heading"
-          className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
+          className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white"
         >
-          Engineered for Responsiveness, Built Around Explicit Trust
+          Precision Control, <span className="sara-grad-text">Zero-Trust Safety</span>
         </h2>
+        <div className="mx-auto my-4 flex max-w-xs items-center gap-3 text-[#4f6ef7]">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#4f6ef7]/40" />
+          <span aria-hidden="true" className="text-xs">✦</span>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#4f6ef7]/40" />
+        </div>
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Seven integrated subsystems spanning GPU video capture, dual WebRTC DataChannels, and
+          automatic input safety.
+        </p>
       </div>
 
-      {/* Interactive Feature Selector + Live 3D / Visual Demo */}
-      <div className="mt-10 grid gap-6 lg:grid-cols-[0.95fr_1.15fr]">
-        <div className="space-y-2" role="list" aria-label="Sara product features">
+      {/* 50/50 Feature Selector + Mockup Preview Window */}
+      <div className="mt-10 grid items-stretch gap-8 lg:grid-cols-[0.95fr_1.15fr]">
+        <div className="space-y-2.5" role="list" aria-label="Sara product features">
           {FEATURE_BLOCKS.map((feat) => {
             const Icon = feat.icon;
             const active = feat.id === activeId;
@@ -178,31 +183,31 @@ export const FeaturesShowcase: React.FC = () => {
                 key={feat.id}
                 type="button"
                 onClick={() => setActiveId(feat.id)}
-                className={`gsap-reveal flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-all ${
+                className={`flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all ${
                   active
-                    ? 'border-sky-500/60 bg-white shadow-lg shadow-sky-500/10 dark:bg-slate-900/90'
-                    : 'border-slate-200/80 bg-white/70 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-950/60 dark:hover:border-slate-700 dark:hover:bg-slate-900/50'
+                    ? 'border-[#4f6ef7]/40 bg-white shadow-lg shadow-[#4f6ef7]/10 dark:bg-slate-900/90'
+                    : 'border-slate-900/[0.07] bg-white/70 hover:border-[#4f6ef7]/25 hover:bg-white dark:border-slate-800/80 dark:bg-slate-950/60 dark:hover:bg-slate-900/70'
                 }`}
               >
                 <span
-                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
                     active
-                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-600 dark:text-sky-400'
-                      : 'border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+                      ? 'bg-gradient-to-br from-[#4f6ef7] to-[#7c3aed] text-white shadow-sm'
+                      : 'bg-[#4f6ef7]/10 text-[#4f6ef7] dark:bg-slate-900 dark:text-sky-400'
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#4f6ef7] dark:text-sky-400">
                       {feat.eyebrow}
                     </span>
-                    <span className="rounded border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700/80 dark:text-slate-300">
+                    <span className="rounded-full border border-slate-900/[0.08] bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300">
                       {feat.metricBadge}
                     </span>
                   </div>
-                  <h3 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                  <h3 className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                     {feat.title}
                   </h3>
                 </div>
@@ -211,66 +216,74 @@ export const FeaturesShowcase: React.FC = () => {
           })}
         </div>
 
-        {/* Visual Showcase Panel */}
+        {/* Window-Framed Feature Inspection Card */}
         <motion.div
           key={activeFeature.id}
-          initial={{ opacity: 0.78, y: 6 }}
+          initial={{ opacity: 0.8, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="surface-card flex flex-col justify-between p-6"
+          className="luxury-card flex flex-col justify-between overflow-hidden p-0"
         >
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="font-mono text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                {activeFeature.eyebrow}
-              </span>
-              <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                {activeFeature.metricBadge}
-              </span>
+          {/* App Mockup Top Chrome */}
+          <div className="flex items-center justify-between border-b border-slate-900/[0.08] bg-slate-50/90 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-950/80">
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
             </div>
-
-            <div className="relative h-64 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-              {activeFeature.previewImage ? (
-                <img
-                  src={activeFeature.previewImage}
-                  alt={activeFeature.previewAlt ?? activeFeature.title}
-                  className="h-full w-full object-contain p-1.5"
-                  loading="lazy"
-                />
-              ) : (
-                <SceneCanvas
-                  ariaLabel={`${activeFeature.title} 3D illustration`}
-                  cameraPosition={[0, 0, 3.6]}
-                  fallback={
-                    <div className="flex h-full items-center justify-center bg-slate-950 text-sky-400">
-                      <ShieldCheck className="h-12 w-12" aria-hidden="true" />
-                    </div>
-                  }
-                >
-                  <LazyFeatureVignette3D variant={activeFeature.vignette} />
-                </SceneCanvas>
-              )}
-            </div>
-
-            <h3 className="mt-6 text-2xl font-bold text-slate-900 dark:text-white">
-              {activeFeature.title}
-            </h3>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {activeFeature.description}
-            </p>
-
-            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
-              {activeFeature.highlights.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+            <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-300">
+              {activeFeature.eyebrow}
+            </span>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              Active
+            </span>
           </div>
 
-          <div className="mt-6 border-t border-slate-200 pt-4 font-mono text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-            Active Subsystem Telemetry: Verifiable via open-protocol WireCodec &amp; RTCP stats
+          <div className="flex flex-1 flex-col justify-between p-6">
+            <div>
+              <div className="relative h-60 overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-slate-950">
+                {activeFeature.previewImage ? (
+                  <img
+                    src={activeFeature.previewImage}
+                    alt={activeFeature.previewAlt ?? activeFeature.title}
+                    className="h-full w-full object-contain p-1.5"
+                    loading="lazy"
+                  />
+                ) : (
+                  <SceneCanvas
+                    ariaLabel={`${activeFeature.title} 3D illustration`}
+                    cameraPosition={[0, 0, 3.6]}
+                    fallback={
+                      <div className="flex h-full items-center justify-center bg-slate-950 text-sky-400">
+                        <ShieldCheck className="h-12 w-12" aria-hidden="true" />
+                      </div>
+                    }
+                  >
+                    <LazyFeatureVignette3D variant={activeFeature.vignette} />
+                  </SceneCanvas>
+                )}
+              </div>
+
+              <h3 className="mt-6 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
+                {activeFeature.title}
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {activeFeature.description}
+              </p>
+
+              <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+                {activeFeature.highlights.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-6 border-t border-slate-900/[0.08] pt-4 font-mono text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              Verified via shared binary WireCodec &amp; real-time RTCP telemetry
+            </div>
           </div>
         </motion.div>
       </div>

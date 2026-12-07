@@ -13,7 +13,7 @@ const STORAGE_KEY = 'anyremote_theme';
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'light' || stored === 'dark') {
@@ -22,7 +22,7 @@ export function getInitialTheme(): Theme {
   } catch {
     // Ignore storage access errors under strict privacy modes
   }
-  return 'dark';
+  return 'light';
 }
 
 export function applyThemeClass(theme: Theme): void {

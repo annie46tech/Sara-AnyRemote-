@@ -3,7 +3,18 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Download, KeyRound, Lock, Monitor, ShieldCheck, Smartphone } from 'lucide-react';
+import {
+  ArrowRight,
+  Cpu,
+  Download,
+  Fingerprint,
+  Globe,
+  KeyRound,
+  Lock,
+  Monitor,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { SceneCanvas } from '../components/three/SceneCanvas';
 import { DeviceFallbackView } from '../components/three/DeviceFallbackView';
 import { ConnectivityExplorer } from '../components/ConnectivityExplorer';
@@ -15,29 +26,46 @@ const LazyHeroDevicesScene = lazy(() =>
   import('../components/three/HeroDevicesScene').then((m) => ({ default: m.HeroDevicesScene }))
 );
 
-const SUPPORTED_PLATFORMS = [
+const METRIC_CARDS = [
+  { metric: '1–2', suffix: 'ms', title: 'Direct LAN RTT', sub: 'Local Wi-Fi Benchmark', icon: Cpu },
+  { metric: '1080', suffix: 'p', title: 'Hardware H.264', sub: 'DXGI + Media Foundation', icon: Monitor },
+  { metric: '60', suffix: 'fps', title: 'Target Fluidity', sub: 'Adaptive Bitrate Engine', icon: Globe },
+  { metric: '3', suffix: '+', title: 'Native Clients', sub: 'Windows, Android & Web', icon: Smartphone },
+];
+
+const MARQUEE_ITEMS = [
+  'Hardware H.264 AMF',
+  'Ed25519 + HPKE Device Pairing',
+  'DTLS-SRTP Encrypted Streams',
+  'Direct LAN -> P2P -> TURN Fallback',
+  'ReleaseAllInputs Safety Watchdog',
+  'Android 16 USB-ADB Verified',
+];
+
+const TIMELINE_STEPS = [
   {
-    name: 'Windows 10 / 11 Host',
-    badge: '0.2.0-rc.2 Built',
-    status:
-      'Inno Setup 6 x64 installer verified locally; Authenticode commercial signing pending prior to public CDN release.',
+    step: 'STAGE 01',
+    title: 'Hardware GPU Capture',
+    body: 'Windows Graphics Capture acquires live frames via Direct3D 11 and encodes H.264 LowLatencyVBR.',
+    icon: Monitor,
   },
   {
-    name: 'Android Mobile Client',
-    badge: '0.2.0-rc.2+4 Signed',
-    status:
-      'Flutter WebRTC client signed (versionCode 4); physical Android 16 (SM-A166P) USB-ADB verified, live Wi-Fi LAN video check next.',
+    step: 'STAGE 02',
+    title: 'Cryptographic QR & SAS Trust',
+    body: 'Clients scan HPKE-sealed host keys and verify matching 6-digit Short Authentication Strings.',
+    icon: Fingerprint,
   },
   {
-    name: 'Web Browser Client',
-    badge: 'Chrome / Edge / Firefox',
-    status:
-      'Verified desktop WebRTC console using DTLS-SRTP media, DataChannel input, and memory-only tokens.',
+    step: 'STAGE 03',
+    title: 'Adaptive LAN / P2P / TURN Route',
+    body: 'Direct local routes stay preferred while STUN/Coturn bridges CGNAT and restrictive networks seamlessly.',
+    icon: KeyRound,
   },
   {
-    name: 'iOS / iPadOS Client',
-    badge: 'Planned',
-    status: 'Targeted for post-Android public beta via Apple TestFlight and VideoToolbox H.264 decode.',
+    step: 'STAGE 04',
+    title: 'Zero-Stick Teardown Failsafe',
+    body: 'Any disconnect, timeout, or focus loss immediately triggers ReleaseAllInputs() across virtual HID state.',
+    icon: Lock,
   },
 ];
 
@@ -72,23 +100,22 @@ export const HomePage: React.FC = () => {
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
       gsap.from('.hero-stagger', {
-        y: 12,
-        opacity: 0.45,
-        duration: 0.4,
-        stagger: 0.05,
+        y: 16,
+        duration: 0.55,
+        stagger: 0.06,
         ease: 'power2.out',
-        clearProps: 'transform,opacity',
+        clearProps: 'transform',
       });
 
       gsap.utils.toArray<HTMLElement>('.gsap-reveal').forEach((el) => {
         gsap.from(el, {
-          y: 14,
-          duration: 0.45,
+          y: 16,
+          duration: 0.5,
           ease: 'power2.out',
           clearProps: 'transform',
           scrollTrigger: {
             trigger: el,
-            start: 'top 94%',
+            start: 'top 92%',
             once: true,
           },
         });
@@ -99,141 +126,238 @@ export const HomePage: React.FC = () => {
   }, [effectiveReducedMotion]);
 
   return (
-    <div ref={rootRef} className="sara-stage-bg text-slate-900 dark:text-slate-100">
-      {/* Cinematic 3D Hero */}
-      <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="section-shell grid min-h-[calc(100vh-4rem)] items-center gap-10 py-12 lg:grid-cols-12 lg:py-16">
-          <div className="relative z-10 lg:col-span-6">
-            <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 text-xs font-medium text-sky-700 backdrop-blur dark:border-sky-400/30 dark:text-sky-300">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Sara (AnyRemote) • Release Candidate 0.2.0-rc.2</span>
+    <div ref={rootRef}>
+      {/* Luxury 3D Hero */}
+      <section className="relative overflow-hidden border-b border-slate-900/[0.06] dark:border-slate-800/70">
+        <div className="section-shell flex min-h-[calc(100vh-4.5rem)] flex-col justify-center py-10 lg:py-14">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            {/* Editorial Left */}
+            <div className="lg:col-span-6">
+              <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-[#4f6ef7]/25 bg-white/90 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-sky-400/30 dark:bg-slate-900/80 dark:text-sky-300">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                <span>Windows · Android · WebRTC</span>
+                <span aria-hidden="true" className="text-[#4f6ef7]">✦</span>
+              </div>
+
+              <h1 className="hero-stagger mt-6 font-serif text-5xl font-normal tracking-tight text-slate-900 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06] dark:text-white">
+                <span className="block italic text-slate-600 dark:text-slate-300">Your PC.</span>
+                <span className="sara-grad-text font-semibold">Anywhere. Anytime.</span>
+              </h1>
+
+              <p className="hero-stagger mt-4 font-serif text-lg italic text-slate-600 sm:text-xl dark:text-slate-300">
+                “Connect to your computer from anywhere with Sara. Experience seamless remote
+                desktop access across your devices.”
+              </p>
+
+              <p className="hero-stagger mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+                Engineered with <strong className="font-semibold text-slate-900 dark:text-white">GPU H.264 streaming</strong>,{' '}
+                <strong className="font-semibold text-slate-900 dark:text-white">Ed25519 + HPKE pairing</strong>, and
+                automatic <strong className="font-semibold text-slate-900 dark:text-white">Direct LAN → P2P → TURN</strong> recovery.
+              </p>
+
+              <div className="hero-stagger mt-8 flex flex-wrap items-center gap-3.5">
+                <motion.div whileHover={effectiveReducedMotion ? undefined : { scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                  <Link
+                    to="/downloads"
+                    className="btn-luxury inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Download Sara</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </motion.div>
+
+                <motion.div whileHover={effectiveReducedMotion ? undefined : { scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                  <a
+                    href="#product-features"
+                    className="btn-glass inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold text-slate-800 dark:text-white"
+                  >
+                    <span className="text-[#4f6ef7]" aria-hidden="true">✦</span>
+                    <span>Explore Features</span>
+                  </a>
+                </motion.div>
+              </div>
+
+              <div className="hero-stagger mt-7 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <strong>0.2.0-rc.2</strong> Verified Builds
+                </span>
+                <span aria-hidden="true">•</span>
+                <span>★ DTLS-SRTP + ReleaseAllInputs Failsafe</span>
+              </div>
             </div>
 
-            <h1 className="hero-stagger mt-6 bg-gradient-to-r from-slate-950 via-slate-800 to-sky-700 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent sm:text-5xl lg:text-6xl dark:from-white dark:via-slate-100 dark:to-sky-300">
-              Your PC. Anywhere. Anytime.
-            </h1>
-
-            <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300">
-              Connect to your computer from anywhere with Sara. Experience seamless remote desktop
-              access across your devices.
-            </p>
-
-            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-3.5">
-              <motion.div whileHover={effectiveReducedMotion ? undefined : { scale: 1.03 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  to="/downloads"
-                  className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition-colors hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Download Sara</span>
-                </Link>
-              </motion.div>
-
-              <motion.div whileHover={effectiveReducedMotion ? undefined : { scale: 1.03 }} whileTap={{ scale: 0.98 }}>
-                <a
-                  href="#product-features"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white/85 px-6 py-3.5 text-sm font-semibold text-slate-900 backdrop-blur transition-colors hover:border-sky-500/50 hover:bg-white dark:border-slate-700 dark:bg-slate-900/75 dark:text-white dark:hover:bg-slate-800"
-                >
-                  <span>Explore Features</span>
-                  <ArrowRight className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                </a>
-              </motion.div>
-            </div>
-
-            {/* Floating Glass Metrics Strip */}
-            <div className="hero-stagger mt-10 grid grid-cols-3 gap-3">
-              {[
-                { label: 'Media Transport', value: 'DTLS-SRTP' },
-                { label: 'GPU Capture', value: 'DXGI + AMF' },
-                { label: 'Device Identity', value: 'Ed25519 + HPKE' },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-xl border border-slate-200/90 bg-white/85 p-3 shadow-sm backdrop-blur-md dark:border-slate-800/90 dark:bg-slate-900/65"
-                >
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {stat.label}
-                  </div>
-                  <div className="mt-1 font-mono text-xs font-semibold text-sky-700 dark:text-sky-300">
-                    {stat.value}
-                  </div>
+            {/* Right Interactive 3D PC + Smartphone Stage + Floating Platform Stack */}
+            <div className="lg:col-span-6">
+              <div className="luxury-card relative overflow-hidden p-2.5">
+                <div className="relative h-[340px] overflow-hidden rounded-[18px] bg-gradient-to-br from-[#060f23] via-[#0a1836] to-[#040917] sm:h-[400px]">
+                  <SceneCanvas
+                    ariaLabel="Interactive 3D scene depicting a metallic Windows workstation and floating Android smartphone exchanging encrypted WebRTC video and control packets"
+                    cameraPosition={[0.1, 0.25, 5.4]}
+                    fallback={
+                      <DeviceFallbackView
+                        mode="hero"
+                        reasonLabel={
+                          effectiveReducedMotion
+                            ? 'Reduced motion enabled'
+                            : 'High-compatibility preview'
+                        }
+                      />
+                    }
+                  >
+                    <LazyHeroDevicesScene />
+                  </SceneCanvas>
                 </div>
-              ))}
+
+                {/* 3 Compact Floating Pill Badges matching Reference Hero Card Stack */}
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {[
+                    { icon: Monitor, title: 'Windows Host', sub: '0.2.0-rc.2 x64' },
+                    { icon: Smartphone, title: 'Android App', sub: 'Android 16 Verified' },
+                    { icon: Globe, title: 'Web Console', sub: 'WebRTC Browser' },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.title}
+                        className="flex items-center gap-2 rounded-2xl border border-slate-900/[0.06] bg-slate-50/90 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/75"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#4f6ef7]/10 text-[#4f6ef7] dark:text-sky-400">
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-[11px] font-bold text-slate-900 dark:text-white">
+                            {item.title}
+                          </div>
+                          <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                            {item.sub}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Interactive 3D PC + Smartphone Floating Stage */}
-          <div className="relative z-10 lg:col-span-6">
-            <div className="relative h-[380px] overflow-hidden rounded-3xl border border-slate-800/70 bg-gradient-to-b from-[#071226]/95 to-[#030712] shadow-2xl shadow-sky-950/35 sm:h-[440px]">
-              <SceneCanvas
-                ariaLabel="Interactive 3D scene depicting a metallic Windows workstation and floating Android smartphone exchanging encrypted WebRTC video and control packets"
-                cameraPosition={[0.1, 0.25, 5.4]}
-                fallback={
-                  <DeviceFallbackView
-                    mode="hero"
-                    reasonLabel={
-                      effectiveReducedMotion ? 'Reduced motion enabled' : 'High-compatibility preview'
-                    }
-                  />
-                }
-              >
-                <LazyHeroDevicesScene />
-              </SceneCanvas>
+          {/* Centered Scroll Indicator */}
+          <div className="mt-8 hidden justify-center lg:flex">
+            <a
+              href="#architecture-metrics"
+              className="flex flex-col items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400 hover:text-[#4f6ef7]"
+            >
+              <span className="flex h-7 w-4 items-start justify-center rounded-full border border-slate-300 p-1 dark:border-slate-700">
+                <span className="h-1.5 w-1 rounded-full bg-[#4f6ef7]" />
+              </span>
+              <span>Scroll to Explore</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Card Luxury Metrics Grid + Live Telemetry Strip */}
+      <section id="architecture-metrics" className="bg-slate-50/80 py-14 dark:bg-slate-950/40">
+        <div className="section-shell">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {METRIC_CARDS.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div key={card.title} className="gsap-reveal luxury-card p-6 text-center">
+                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#4f6ef7]/10 text-[#4f6ef7] dark:text-sky-400">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="mt-4 font-mono text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    {card.metric}
+                    <span className="ml-0.5 text-[#7c3aed]">{card.suffix}</span>
+                  </div>
+                  <div className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
+                    {card.title}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {card.sub}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Real-Time Telemetry Bar */}
+          <div className="luxury-card mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Verified Telemetry
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                1728×1080 stream, 22 FPS, 2.0 Mbps, 2 ms RTT, DTLS-SRTP + Ed25519
+              </span>
             </div>
-            <div className="mt-3 flex items-center justify-between px-1 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="font-mono">
-                Interactive Depth • Windows Host ↔ Android Client
-              </span>
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-emerald-700 dark:text-emerald-300">
-                WebRTC + H.264 Live
-              </span>
+            <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+              {['DXGI Capture', 'Media Foundation', 'SCTP Binary'].map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-xl border border-slate-900/[0.08] bg-slate-50 px-3 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
+                >
+                  {chip}
+                </span>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Interactive 3D Connectivity Visualization */}
+      {/* Scrolling Marquee Band */}
+      <div className="overflow-hidden border-y border-slate-900/[0.07] bg-white py-3.5 dark:border-slate-800 dark:bg-[#030712]">
+        <div className="animate-sara-marquee items-center gap-8 text-xs font-medium text-slate-600 dark:text-slate-300">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+            <span key={`${item}-${idx}`} className="inline-flex shrink-0 items-center gap-8">
+              <span>{item}</span>
+              <span className="text-[#4f6ef7]" aria-hidden="true">✦</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 01: Interactive 3D Connectivity Visualization */}
       <ConnectivityExplorer />
 
-      {/* 7 Product Feature Sections */}
-      <FeaturesShowcase />
+      {/* Section 02: 7 Product Features Showcase */}
+      <div className="border-t border-slate-900/[0.06] bg-slate-50/70 dark:border-slate-800/70 dark:bg-slate-950/35">
+        <FeaturesShowcase />
+      </div>
 
-      {/* Real Build Screenshots */}
-      <section className="section-shell border-y border-slate-200/80 py-14 lg:py-20 dark:border-slate-800/80">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              Verified Captures
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Real Android Client Telemetry &amp; Controls
-            </h2>
+      {/* Section 03: Verified Android & Desktop Telemetry Captures */}
+      <section className="section-shell py-16 lg:py-24">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="section-tag">03 · Real Device Captures</span>
+          <h2 className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+            Verified Clients in <span className="sara-grad-text">Real Motion</span>
+          </h2>
+          <div className="mx-auto my-4 flex max-w-xs items-center gap-3 text-[#4f6ef7]">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#4f6ef7]/40" />
+            <span aria-hidden="true" className="text-xs">✦</span>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#4f6ef7]/40" />
           </div>
-          <Link
-            to="/how-it-works"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-600 hover:text-sky-500 dark:text-sky-400 dark:hover:text-sky-300"
-          >
-            <span>Explore streaming pipeline</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Screenshots captured directly from live Windows Host and Android builds.
+          </p>
         </div>
 
-        <div className="mt-8 grid gap-6 md:grid-cols-3">
+        <div className="mt-10 grid gap-6 md:grid-cols-3">
           {VERIFIED_SHOWCASE.map((shot) => (
-            <figure
-              key={shot.src}
-              className="gsap-reveal surface-card flex flex-col overflow-hidden p-4"
-            >
-              <div className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 p-1">
+            <figure key={shot.src} className="gsap-reveal luxury-card flex flex-col overflow-hidden p-4">
+              <div className="overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-slate-950 p-1.5 dark:border-slate-800">
                 <img
                   src={shot.src}
                   alt={shot.title}
-                  className="h-52 w-full rounded object-contain"
+                  className="h-52 w-full rounded-xl object-contain"
                   loading="lazy"
                 />
               </div>
               <figcaption className="mt-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{shot.title}</h3>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{shot.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {shot.caption}
                 </p>
@@ -243,60 +367,48 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Security & Platform Support Summary */}
-      <section className="section-shell py-14 lg:py-20">
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              Zero-Trust Architecture
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Cryptographic Ownership at Every Step
+      {/* Architectural Security & Execution Timeline */}
+      <section className="border-y border-slate-900/[0.06] bg-slate-50/70 py-16 lg:py-24 dark:border-slate-800/70 dark:bg-slate-950/35">
+        <div className="section-shell">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="section-tag">04 · Execution Lifecycle</span>
+            <h2 className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+              Zero-Trust From <span className="sara-grad-text">First Byte to Teardown</span>
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Your devices remain yours. Pairing happens through offline-verifiable keys, tray
-              approval stays mandatory, and host inputs release immediately on teardown.
-            </p>
-            <div className="mt-6 space-y-3 text-sm text-slate-700 dark:text-slate-300">
-              <div className="flex items-start gap-2.5">
-                <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                <span>Ed25519 + X25519 keys protected by Windows DPAPI &amp; Android Keystore</span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                <span>Mandatory 6-digit SAS verification + explicit session confirmation dialog</span>
-              </div>
-            </div>
-            <Link
-              to="/security"
-              className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-600 hover:text-sky-500 dark:text-sky-400 dark:hover:text-sky-300"
-            >
-              <span>Read the Security Whitepaper</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            {SUPPORTED_PLATFORMS.map((plat) => (
-              <div key={plat.name} className="gsap-reveal surface-card p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                    {plat.name.includes('Windows') ? (
-                      <Monitor className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                    ) : (
-                      <Smartphone className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                    )}
-                    <span>{plat.name}</span>
+          <div className="relative mx-auto mt-12 max-w-4xl space-y-6">
+            <div
+              aria-hidden="true"
+              className="absolute bottom-4 left-6 top-4 hidden w-px bg-gradient-to-b from-[#4f6ef7]/40 via-[#7c3aed]/40 to-transparent md:left-1/2 md:block"
+            />
+            {TIMELINE_STEPS.map((item, idx) => {
+              const Icon = item.icon;
+              const isLeft = idx % 2 === 0;
+              return (
+                <div
+                  key={item.step}
+                  className={`gsap-reveal flex flex-col md:w-[calc(50%-1.75rem)] ${
+                    isLeft ? 'md:mr-auto' : 'md:ml-auto'
+                  }`}
+                >
+                  <div className="luxury-card p-6">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-[#4f6ef7]/10 px-3 py-0.5 font-mono text-[10px] font-semibold text-[#4f6ef7] dark:text-sky-300">
+                        {item.step}
+                      </span>
+                      <Icon className="h-4 w-4 text-[#4f6ef7] dark:text-sky-400" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-3 font-serif text-xl font-semibold text-slate-900 dark:text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {item.body}
+                    </p>
                   </div>
-                  <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-700 dark:text-sky-300">
-                    {plat.badge}
-                  </span>
                 </div>
-                <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {plat.status}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

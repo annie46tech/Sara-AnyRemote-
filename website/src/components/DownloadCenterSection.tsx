@@ -36,38 +36,36 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
     <section
       id="download-center"
       aria-labelledby="download-center-heading"
-      className={compact ? 'section-shell py-20' : 'section-shell py-14 lg:py-20'}
+      className={compact ? 'section-shell py-16 lg:py-24' : 'section-shell py-14 lg:py-20'}
     >
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div className="max-w-2xl lg:max-w-xl">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-            Manifest-Driven Download Center
-          </span>
+          <span className="section-tag">Manifest-Driven Releases</span>
           {compact ? (
             <h2
               id="download-center-heading"
-              className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
+              className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white"
             >
-              Verified Release Artifacts &amp; System Requirements
+              Verified Release <span className="sara-grad-text">Artifacts</span>
             </h2>
           ) : (
             <h1
               id="download-center-heading"
-              className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
+              className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white"
             >
               Verified Release Artifacts &amp; System Requirements
             </h1>
           )}
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            Release metadata loads dynamically from{' '}
+            Metadata loads dynamically from{' '}
             <code className="font-mono text-xs">/manifest/releases.json</code> ({source} source).
-            Binaries distribute via GitHub Releases only after signing and final publication approval.
+            Installers publish via GitHub Releases only after signing and final authorization.
           </p>
         </div>
 
-        {/* Channel Switcher: Beta / RC / Stable */}
+        {/* Channel Switcher: Release Candidate / Beta / Stable */}
         <div
-          className="inline-flex shrink-0 flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+          className="inline-flex shrink-0 flex-wrap gap-1.5 rounded-full border border-slate-900/[0.08] bg-white/90 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
           role="tablist"
           aria-label="Release channels"
         >
@@ -80,9 +78,9 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveChannel(ch)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
                   active
-                    ? 'bg-sky-600 text-white shadow-sm'
+                    ? 'btn-luxury text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
@@ -108,17 +106,14 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
           const isReady = artifact.status === 'ready' && artifact.downloadUrl !== null;
 
           return (
-            <article
-              key={artifact.id}
-              className="surface-card flex flex-col justify-between backdrop-blur-md"
-            >
+            <article key={artifact.id} className="luxury-card flex flex-col justify-between p-6">
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="inline-block rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-sky-600 dark:text-sky-400">
+                    <span className="inline-block rounded-full border border-[#4f6ef7]/25 bg-[#4f6ef7]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#4f6ef7] dark:text-sky-300">
                       {(artifact.channel ?? 'rc').toUpperCase()}
                     </span>
-                    <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+                    <h3 className="mt-2.5 text-lg font-bold text-slate-900 dark:text-white">
                       {artifact.name}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -128,7 +123,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                   <span
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       isReady
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                     }`}
                   >
@@ -146,7 +141,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                   </span>
                 </div>
 
-                <dl className="mt-5 space-y-2 border-y border-slate-200 py-4 text-xs dark:border-slate-800">
+                <dl className="mt-5 space-y-2 border-y border-slate-900/[0.07] py-4 text-xs dark:border-slate-800">
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500 dark:text-slate-400">Version</dt>
                     <dd className="font-mono font-medium text-slate-900 dark:text-slate-200">
@@ -203,7 +198,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                 )}
               </div>
 
-              <div className="mt-6 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="mt-6 space-y-3 border-t border-slate-900/[0.07] pt-4 dark:border-slate-800">
                 <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   {artifact.statusReason}
                 </p>
@@ -213,7 +208,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                     <a
                       href={artifact.downloadUrl}
                       rel="noopener noreferrer"
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                      className="btn-luxury inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Download Verified Build</span>
@@ -221,7 +216,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                   ) : (
                     <Link
                       to="/beta"
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      className="btn-glass inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200"
                     >
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Coming Soon — Notify Me</span>
@@ -231,7 +226,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                   <button
                     type="button"
                     onClick={() => setSelectedArtifact(artifact)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    className="btn-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Checksums &amp; Install</span>
@@ -244,14 +239,14 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
       </div>
 
       {/* Browser Remote Access Entry Point */}
-      <div className="surface-card mt-8">
+      <div className="luxury-card mt-8 p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#4f6ef7] dark:text-sky-400">
               <Globe className="h-4 w-4" aria-hidden="true" />
               <span>Sara Web Browser Client</span>
             </div>
-            <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+            <h3 className="mt-2 font-serif text-xl font-semibold text-slate-900 dark:text-white">
               Launch Browser-Based Remote Desktop Console
             </h3>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -264,13 +259,13 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
             <a
               href={WEB_APP_URL}
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500"
+              className="btn-luxury inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white"
             >
               <Globe className="h-4 w-4" aria-hidden="true" />
               <span>Open Sara Web Console</span>
             </a>
           ) : (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Browser Console — Publication Hold</span>
             </span>
@@ -286,8 +281,8 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-slate-900/10 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             {selectedArtifact && (
               <>
                 <div className="flex items-start justify-between gap-4">
@@ -303,14 +298,14 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                     <button
                       type="button"
                       aria-label="Close checksum modal"
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </Dialog.Close>
                 </div>
 
-                <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     SHA-256 Verification Digest
                   </p>
@@ -330,7 +325,7 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
                   </ol>
                 </div>
 
-                <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                <div className="mt-5 flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     Verify checksums against GitHub Release manifests before installing local builds.

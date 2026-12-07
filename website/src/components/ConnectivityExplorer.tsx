@@ -74,28 +74,30 @@ export const ConnectivityExplorer: React.FC = () => {
     <section
       id="connectivity-architecture"
       aria-labelledby="connectivity-heading"
-      className="section-shell py-14 lg:py-20"
+      className="section-shell py-16 lg:py-24"
     >
-      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 font-mono text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400">
-            <span>Adaptive Transport Graph</span>
-          </span>
-          <h2
-            id="connectivity-heading"
-            className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
-          >
-            Direct LAN → Direct P2P → TURN Relay Fallback
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Sara automatically negotiates the lowest-latency route first and reserves Coturn TURN
-            relaying strictly as an encrypted fallback when restrictive CGNAT or firewalls block direct
-            peer-to-peer connectivity.
-          </p>
+      {/* Centered Luxury Header */}
+      <div className="mx-auto max-w-2xl text-center">
+        <span className="section-tag">01 · Adaptive Transport Graph</span>
+        <h2
+          id="connectivity-heading"
+          className="mt-4 font-serif text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white"
+        >
+          Direct LAN to <span className="sara-grad-text">TURN Relay Fallback</span>
+        </h2>
+        <div className="mx-auto my-4 flex max-w-xs items-center gap-3 text-[#4f6ef7]">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#4f6ef7]/40" />
+          <span aria-hidden="true" className="text-xs">✦</span>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#4f6ef7]/40" />
         </div>
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Direct LAN → Direct P2P → TURN Relay. Sara negotiates the lowest-latency direct path
+          first and uses Coturn TURN strictly as an encrypted fallback when NAT traversal fails.
+        </p>
 
+        {/* Centered Pill Switcher */}
         <div
-          className="inline-flex shrink-0 flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/80"
+          className="mt-6 inline-flex flex-wrap justify-center gap-1.5 rounded-full border border-slate-900/[0.08] bg-white/90 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/80"
           role="tablist"
           aria-label="Connectivity path modes"
         >
@@ -108,7 +110,7 @@ export const ConnectivityExplorer: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setMode(item.id)}
-                className={`relative whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`relative whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                   selected
                     ? 'text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -118,7 +120,7 @@ export const ConnectivityExplorer: React.FC = () => {
                   <motion.span
                     layoutId={effectiveReducedMotion ? undefined : 'connectivity-pill'}
                     transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-sky-600 shadow-md shadow-sky-500/20"
+                    className="btn-luxury absolute inset-0 rounded-full"
                   />
                 )}
                 <span className="relative z-10">{item.title}</span>
@@ -128,61 +130,74 @@ export const ConnectivityExplorer: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-8 grid items-stretch gap-6 lg:grid-cols-[1.35fr_1fr]">
-        {/* Interactive 3D Network Visualization (node labels render natively inside WebGL sprites) */}
-        <div className="relative h-[380px] overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-br from-[#060d1f] via-[#08132d] to-[#030712] shadow-2xl">
-          <SceneCanvas
-            ariaLabel="Interactive 3D topology graph showing Windows Host, Android Client, Browser Client, Signaling Server, STUN, and TURN Relay"
-            cameraPosition={[0, 0.08, 5.45]}
-            fallback={
-              <DeviceFallbackView
-                mode="connectivity"
-                activeMode={mode}
-                reasonLabel={effectiveReducedMotion ? 'Reduced motion active' : 'WebGL compatibility mode'}
-              />
-            }
-          >
-            <LazyConnectivityNetwork3D mode={mode} />
-          </SceneCanvas>
-
-          <div className="pointer-events-none absolute left-4 top-3.5">
-            <span className="rounded-md border border-slate-700/80 bg-slate-950/75 px-2.5 py-1 font-mono text-[10px] text-slate-300 backdrop-blur">
-              Interactive 3D • Active Mode: {activeInfo.title}
+      {/* 50/50 Luxury Mockup Window + Explanation Split */}
+      <div className="mt-10 grid items-stretch gap-8 lg:grid-cols-[1.3fr_1fr]">
+        {/* Window Chrome Hosting Interactive 3D Topology */}
+        <div className="luxury-card flex flex-col overflow-hidden p-0">
+          <div className="flex items-center justify-between border-b border-slate-900/[0.08] bg-slate-50/90 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-950/80">
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            </div>
+            <span className="rounded-full border border-slate-900/[0.07] bg-white px-3 py-0.5 font-mono text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              sara://network/{mode}
             </span>
+            <span className="rounded-full bg-[#4f6ef7]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#4f6ef7] dark:text-sky-300">
+              {activeInfo.latency}
+            </span>
+          </div>
+
+          <div className="relative h-[360px] bg-gradient-to-br from-[#060d1f] via-[#091530] to-[#030712]">
+            <SceneCanvas
+              ariaLabel="Interactive 3D topology graph showing Windows Host, Android Client, Browser Client, Signaling Server, STUN, and TURN Relay"
+              cameraPosition={[0, 0.08, 5.45]}
+              fallback={
+                <DeviceFallbackView
+                  mode="connectivity"
+                  activeMode={mode}
+                  reasonLabel={
+                    effectiveReducedMotion ? 'Reduced motion active' : 'WebGL compatibility mode'
+                  }
+                />
+              }
+            >
+              <LazyConnectivityNetwork3D mode={mode} />
+            </SceneCanvas>
           </div>
         </div>
 
-        {/* Mode Detail Panel */}
-        <div className="surface-card flex flex-col justify-between p-6">
+        {/* Mode Detail Glass Panel */}
+        <div className="luxury-card flex flex-col justify-between p-7">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+              <span className="rounded-full border border-[#4f6ef7]/25 bg-[#4f6ef7]/10 px-3 py-0.5 font-mono text-[11px] font-semibold text-[#4f6ef7] dark:text-sky-300">
                 {activeInfo.badge}
               </span>
-              <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                 {activeInfo.latency}
               </span>
             </div>
 
-            <h3 className="mt-3 text-xl font-bold text-slate-900 dark:text-white">
+            <h3 className="mt-4 font-serif text-2xl font-semibold text-slate-900 dark:text-white">
               {activeInfo.title}
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {activeInfo.summary}
             </p>
 
-            <div className="mt-5 space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="mt-6 space-y-2.5">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Active Signal Path
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {activeInfo.routeChain.map((hop, idx) => (
                   <React.Fragment key={hop}>
-                    <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-950/90 dark:text-slate-200">
+                    <span className="rounded-xl border border-slate-900/[0.08] bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-200">
                       {hop}
                     </span>
                     {idx < activeInfo.routeChain.length - 1 && (
-                      <ArrowRight className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" aria-hidden="true" />
+                      <ArrowRight className="h-3.5 w-3.5 text-[#4f6ef7]" aria-hidden="true" />
                     )}
                   </React.Fragment>
                 ))}
@@ -190,15 +205,15 @@ export const ConnectivityExplorer: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs text-slate-700 dark:text-slate-300">
+          <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>{activeInfo.details}</span>
           </div>
         </div>
       </div>
 
-      {/* 6 Architecture Entities Grid */}
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      {/* 6 Architecture Entities Pill Cards */}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         {NODES.map((node) => {
           const Icon = node.icon;
           const highlighted =
@@ -208,14 +223,16 @@ export const ConnectivityExplorer: React.FC = () => {
           return (
             <div
               key={node.name}
-              className={`rounded-xl border p-3.5 transition-colors ${
+              className={`rounded-2xl border p-3.5 transition-all ${
                 highlighted
-                  ? 'border-sky-500/40 bg-white text-slate-900 shadow-sm dark:bg-slate-900/80 dark:text-white'
-                  : 'border-slate-200/80 bg-slate-100/70 text-slate-500 dark:border-slate-800/70 dark:bg-slate-950/60 dark:text-slate-500'
+                  ? 'border-[#4f6ef7]/35 bg-white text-slate-900 shadow-sm dark:bg-slate-900/80 dark:text-white'
+                  : 'border-slate-900/[0.06] bg-slate-50/70 text-slate-400 dark:border-slate-800/70 dark:bg-slate-950/60 dark:text-slate-500'
               }`}
             >
-              <Icon className="h-4 w-4 text-sky-500 dark:text-sky-400" aria-hidden="true" />
-              <div className="mt-2 text-xs font-semibold">{node.name}</div>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#4f6ef7]/10 text-[#4f6ef7] dark:text-sky-400">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="mt-2.5 text-xs font-semibold">{node.name}</div>
               <div className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
                 {node.role}
               </div>

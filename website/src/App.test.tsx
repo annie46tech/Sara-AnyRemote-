@@ -29,7 +29,7 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     // In headless jsdom without WebGL, graceful fallback previews render cleanly
     expect(screen.getByTestId('webgl-fallback-hero')).toBeInTheDocument();
     expect(screen.getByTestId('webgl-fallback-connectivity')).toBeInTheDocument();
-    expect(screen.getByText(/1728×1080 stream, 22 FPS/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/1728×1080 stream, 22 FPS/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('toggles dark/light theme and reduced-motion mode cleanly via navbar controls', () => {
