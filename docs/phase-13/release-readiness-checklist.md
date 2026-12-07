@@ -1,0 +1,19 @@
+# Sara (AnyRemote) — Phase 13 Final Release Readiness Checklist (`0.2.0-rc.2`)
+
+**Phase:** 13 — Hardware Validation, Free Distribution & Release Readiness  
+**Verdict Summary:** **Hardware validation pending.** *(Code, security, local LAN pilot, release tooling, and installer verified cleanly; zero paid spend; zero binaries published; physical Android & multi-PC field tests required before supervised external distribution.)*
+
+---
+
+## 1. Readiness Gate Breakdown
+
+| Gate Area | Status | Notes |
+| :--- | :--- | :--- |
+| **Core Software Engineering & Security Audits** | **PASS** | `26/26` Win xUnit, `14/14` Flutter + `0` lint, `17/17` Signaling, `9/9` Browser, `7/7` Website, `0` prod npm vulns, `SecretGrepHits=0`. |
+| **Reproducible Release Packaging & Verification (`Verify-And-Stage-Release.ps1`)** | **PASS** | `0.2.0-rc.2.exe` (`56,393,058 B`), signed `0.2.0-rc.2+4.apk` (`105,270,926 B`, Scheme v2 = `true`), `SHA256SUMS-0.2.0-rc.2.txt`, `release-manifest-0.2.0-rc.2.json` verified cleanly. Historical RC1/Beta preserved. |
+| **Windows Installer Install, Upgrade, Launch & Uninstall** | **PASS** | Silent fresh `rc.1`, upgrade `rc.2`, tray startup, clean uninstall with `%LocalAppData%\AnyRemote` preserved verified. |
+| **Extended Local Wi-Fi LAN Soak (`192.168.1.35`) & Cross-Browser Matrix** | **PASS** | 31s soak (`1728×1080`, `31.5` avg FPS, `1 ms` RTT, flat `~150.6 MB` WorkingSet); Chrome, Edge & Firefox passed cleanly. |
+| **Physical Android Handset Validation (`adb devices -l`)** | **PENDING HARDWARE** | `0` physical phones connected locally — must execute [physical-android-validation.md](file:///G:/Anydesk/docs/phase-13/physical-android-validation.md) checklist on physical hardware. |
+| **Two-PC / Ethernet↔Wi-Fi Multi-Device LAN Test** | **PENDING HARDWARE** | `0` secondary LAN laptops or Ethernet client adapters attached locally. |
+| **Public Windows Authenticode Signing (`NotSigned`) & Legal Counsel Sign-Off (`Draft`)** | **DEFERRED (₹0 / Pre-Launch)** | Installer remains transparently labeled `NotSigned`; Privacy Policy & Terms remain `Draft`. |
+| **Zero-Spend & Publication Hold Compliance** | **PASS** | `₹0` spent, `0` binaries uploaded, `0` external invites sent, `0` remote git pushes. |
