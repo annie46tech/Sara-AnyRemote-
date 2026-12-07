@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -7,6 +8,7 @@ using AnyRemote.Core.Config;
 using AnyRemote.Core.Diagnostics;
 using AnyRemote.Core.Security;
 using AnyRemote.Encoder;
+using AnyRemote.Network.Discovery;
 using AnyRemote.Network.Session;
 using AnyRemote.Network.Signaling;
 using AnyRemote.TrayApp.Services;
@@ -94,6 +96,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _coordinator.SignalingStateChanged += OnSignalingStateChanged;
         _coordinator.ActiveSessionChanged += OnActiveSessionChanged;
+        NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+        OnSignalingStateChanged(_coordinator.SignalingState);
         UpdateTrayVisual();
     }
 
@@ -314,17 +318,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PairingCountdownText = $"Expires in {(int)rem.TotalSeconds}s";
     }
 
+    private void OnNetworkAddressChanged(object? sender, EventArgs e)
+    {
+        OnSignalingStateChanged(_coordinator.SignalingState);
+    }
+
     private void OnSignalingStateChanged(SignalingConnectionState state)
     {
         _dispatcher.InvokeAsync(() =>
         {
             IsSignalingConnected = state == SignalingConnectionState.Connected;
+            string? lanIp = MdnsAdvertiser.GetPrimaryLanIpv4()?.ToString();
+            string lanLabel = lanIp is not null ? $"LAN {lanIp}" : "No Active LAN IP";
             SignalingStatusText = state switch
             {
-                SignalingConnectionState.Connected => "Connected to Signaling • LAN + WAN Ready",
-                SignalingConnectionState.Connecting => "Connecting to Signaling...",
+                SignalingConnectionState.Connected => $"Connected to Signaling • {lanLabel}",
+                SignalingConnectionState.Connecting => $"Connecting to Signaling ({lanLabel})...",
                 SignalingConnectionState.Authenticating => "Authenticating Ed25519 identity...",
-                _ => "LAN Discovery Ready (Signaling Offline)"
+                _ => $"LAN Ready ({lanLabel}) • Signaling Offline"
             };
         });
     }
@@ -380,6 +391,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _qrTimer.Stop();
+        NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
         _coordinator.SignalingStateChanged -= OnSignalingStateChanged;
         _coordinator.ActiveSessionChanged -= OnActiveSessionChanged;
     }

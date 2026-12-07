@@ -43,11 +43,20 @@ public sealed class MdnsAdvertiser : IAsyncDisposable
             _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             _udp.Client.Bind(new IPEndPoint(IPAddress.Any, MdnsPort));
             _udp.JoinMulticastGroup(MdnsMulticastIpv4);
+            NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
             _loopTask = Task.Run(() => ListenAndRespondAsync(_cts.Token));
         }
         catch
         {
             // Non-fatal if another mDNS daemon holds exclusive bind or multicast is unavailable
+        }
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e)
+    {
+        if (_cts is { IsCancellationRequested: false })
+        {
+            _ = BroadcastAsync(new IPEndPoint(MdnsMulticastIpv4, MdnsPort));
         }
     }
 
@@ -177,7 +186,17 @@ public sealed class MdnsAdvertiser : IAsyncDisposable
 
     public static IPAddress? GetPrimaryLanIpv4()
     {
-        IPAddress? fallback = null;
+        return GetLocalIpv4Addresses().FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Returns active non-loopback IPv4 addresses across physical and virtual interfaces,
+    /// prioritizing physical adapters with default gateways ahead of secondary/virtual links.
+    /// </summary>
+    public static IReadOnlyList<IPAddress> GetLocalIpv4Addresses()
+    {
+        var preferred = new List<IPAddress>();
+        var secondary = new List<IPAddress>();
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (nic.OperationalStatus != OperationalStatus.Up ||
@@ -206,12 +225,13 @@ public sealed class MdnsAdvertiser : IAsyncDisposable
                     continue;
 
                 if (!isVirtual && hasGateway)
-                    return addr.Address;
-
-                fallback ??= addr.Address;
+                    preferred.Add(addr.Address);
+                else
+                    secondary.Add(addr.Address);
             }
         }
-        return fallback;
+        preferred.AddRange(secondary);
+        return preferred;
     }
 
     private static byte[] EncodeDnsName(string name)
@@ -248,6 +268,7 @@ public sealed class MdnsAdvertiser : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
         if (_cts is not null)
         {
             _cts.Cancel();

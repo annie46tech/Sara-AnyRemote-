@@ -43,6 +43,20 @@ public sealed class SignalingServerCompatTests
         };
         Assert.Equal("ws://127.0.0.1:8787/ws", localDev.ResolveEffectiveSignalingUrl());
 
+        var localLan = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.LocalDev,
+            SignalingServerUrl = "ws://192.168.1.35:8787/ws"
+        };
+        Assert.Equal("ws://192.168.1.35:8787/ws", localLan.ResolveEffectiveSignalingUrl());
+
+        var insecurePublicInLocalDev = new HostSettings
+        {
+            ConnectivityMode = ConnectivityEnvironment.LocalDev,
+            SignalingServerUrl = "ws://public.example.com/ws"
+        };
+        Assert.Throws<InvalidOperationException>(() => insecurePublicInLocalDev.ResolveEffectiveSignalingUrl());
+
         var insecureProd = new HostSettings
         {
             ConnectivityMode = ConnectivityEnvironment.Production,

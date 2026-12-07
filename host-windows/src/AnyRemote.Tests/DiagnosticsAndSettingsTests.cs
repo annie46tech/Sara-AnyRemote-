@@ -1,5 +1,8 @@
+using System.Net;
+using System.Net.Sockets;
 using AnyRemote.Core.Config;
 using AnyRemote.Core.Diagnostics;
+using AnyRemote.Network.Discovery;
 using Xunit;
 
 namespace AnyRemote.Tests;
@@ -38,6 +41,23 @@ public sealed class DiagnosticsAndSettingsTests
         {
             if (Directory.Exists(tmpDir))
                 Directory.Delete(tmpDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MdnsAdvertiser_DiscoversValidNonLoopbackIpv4Addresses()
+    {
+        var ips = MdnsAdvertiser.GetLocalIpv4Addresses();
+        foreach (IPAddress ip in ips)
+        {
+            Assert.Equal(AddressFamily.InterNetwork, ip.AddressFamily);
+            Assert.False(IPAddress.IsLoopback(ip));
+        }
+
+        IPAddress? primary = MdnsAdvertiser.GetPrimaryLanIpv4();
+        if (ips.Count > 0)
+        {
+            Assert.Equal(ips[0], primary);
         }
     }
 }

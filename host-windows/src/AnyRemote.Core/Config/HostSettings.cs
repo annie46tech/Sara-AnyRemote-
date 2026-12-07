@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace AnyRemote.Core.Config;
@@ -73,19 +75,43 @@ public sealed class HostSettings
         if (uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        bool isLoopback = uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase);
+        bool isLocalOrPrivateLan = IsLoopbackOrPrivateLanHost(uri.Host);
         if (ConnectivityMode is ConnectivityEnvironment.CloudStaging or ConnectivityEnvironment.Production)
         {
             if (!string.Equals(uri.Scheme, "wss", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Secure wss:// is required for {ConnectivityMode} signaling URL.");
         }
         else if (!string.Equals(uri.Scheme, "wss", StringComparison.OrdinalIgnoreCase) &&
-                 !(string.Equals(uri.Scheme, "ws", StringComparison.OrdinalIgnoreCase) && isLoopback))
+                 !(string.Equals(uri.Scheme, "ws", StringComparison.OrdinalIgnoreCase) && isLocalOrPrivateLan))
         {
-            throw new InvalidOperationException("Plaintext ws:// signaling is permitted only for loopback LocalDev testing.");
+            throw new InvalidOperationException("Plaintext ws:// signaling is permitted only for loopback or private LAN addresses in LocalDev mode.");
         }
 
         return candidate;
+    }
+
+    private static bool IsLoopbackOrPrivateLanHost(string host)
+    {
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (!IPAddress.TryParse(host, out IPAddress? ip))
+            return false;
+
+        if (IPAddress.IsLoopback(ip))
+            return true;
+
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+        {
+            byte[] b = ip.GetAddressBytes();
+            if (b[0] == 10) return true;                                  // 10.0.0.0/8 (RFC 1918)
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;     // 172.16.0.0/12 (RFC 1918)
+            if (b[0] == 192 && b[1] == 168) return true;                  // 192.168.0.0/16 (RFC 1918)
+            if (b[0] == 169 && b[1] == 254) return true;                  // 169.254.0.0/16 (Link-local)
+            if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true;    // 100.64.0.0/10 (Private mesh/CGNAT)
+        }
+
+        return false;
     }
 
     public static string DefaultPath => Path.Combine(
