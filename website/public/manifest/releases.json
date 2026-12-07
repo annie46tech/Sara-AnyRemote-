@@ -1,0 +1,166 @@
+{
+  "product": "Sara (AnyRemote)",
+  "manifestVersion": 1,
+  "defaultChannel": "rc",
+  "githubReleasesBaseUrl": "https://github.com/anyremote/sara-anyremote/releases",
+  "generatedAtUtc": "2026-12-07T10:30:00Z",
+  "channels": {
+    "beta": {
+      "label": "Private Beta Archive",
+      "description": "Initial local-pilot beta milestone preserved for regression comparison; superseded by RC2."
+    },
+    "rc": {
+      "label": "Release Candidate (0.2.0-rc.2)",
+      "description": "Current verification candidate with reproducible SHA-256 verification and physical Android 16 (SM-A166P) USB-ADB sign-off. Public binary uploads remain disabled pending final approval."
+    },
+    "stable": {
+      "label": "Stable Public Release",
+      "description": "Scheduled after Windows Authenticode signing, physical Wi-Fi Android video sign-off, and legal review."
+    }
+  },
+  "artifacts": [
+    {
+      "id": "windows-host",
+      "channel": "rc",
+      "name": "AnyRemote Windows Host",
+      "platformLabel": "Windows 10 / 11 (64-bit x64)",
+      "architecture": "win-x64",
+      "fileType": ".exe (Inno Setup 6 Installer)",
+      "version": "0.2.0-rc.2",
+      "releaseDate": "2026-12-07",
+      "fileSize": "53.8 MB (56,393,058 bytes)",
+      "sha256": "4b4442ed1afaef223af5f1b5a66d4e0837ba594fb03e740107752c60e622f2fd",
+      "signingState": "Unsigned local RC installer (Authenticode certificate pending)",
+      "status": "coming_soon",
+      "statusReason": "Compiled and locally verified cleanly; public GitHub Releases download remains disabled until Authenticode signing approval.",
+      "downloadUrl": null,
+      "minRequirements": [
+        "Windows 10 Version 2004 (Build 19041) or Windows 11 (64-bit x64)",
+        "DirectX 11 compatible GPU (AMD AMF, NVIDIA NVENC, Intel QSV, or software fallback)",
+        "Local Wi-Fi / LAN network or WebSocket signaling endpoint"
+      ],
+      "installSteps": [
+        "Verify the installer SHA-256 digest with PowerShell Get-FileHash before running.",
+        "Run AnyRemote-Host-Setup-0.2.0-rc.2.exe and complete the per-user setup wizard.",
+        "Launch AnyRemote from the Start Menu and approve Windows Firewall private LAN access when prompted.",
+        "Open the tray menu to reveal the QR pairing dialog for your mobile or browser device."
+      ],
+      "changelog": [
+        "Packaged self-contained win-x64 runtime into Inno Setup 6 installer with clean uninstaller.",
+        "Fixed Per-Monitor DPI v2 coordinate enumeration in DXGI monitor capture.",
+        "Maintained hardware-accelerated H.264 Media Foundation pipeline (AMD AMF verified) + ReleaseAllInputs failsafe."
+      ]
+    },
+    {
+      "id": "android-client",
+      "channel": "rc",
+      "name": "AnyRemote Android Client",
+      "platformLabel": "Android 7.0+ (API 24+)",
+      "architecture": "arm64-v8a / armeabi-v7a / x86_64",
+      "fileType": ".apk (Signed Release APK)",
+      "version": "0.2.0-rc.2+4",
+      "versionCode": 4,
+      "releaseDate": "2026-12-07",
+      "fileSize": "100.4 MB (105,270,926 bytes)",
+      "sha256": "b813f2e86560d1c84fd0edd76f2cb8b51f97497e95b2ea4e2ba959232d59c4c4",
+      "signingState": "Signed with release upload keystore (APK v2 RSA-2048); physical Android 16 (SM-A166P) USB-ADB verified, live Wi-Fi video pending",
+      "status": "coming_soon",
+      "statusReason": "Release APK signed and verified on physical Android 16 hardware (USB-ADB pairing, DTLS-SRTP & lifecycle); public GitHub Releases download opens after Wi-Fi LAN video sign-off.",
+      "downloadUrl": null,
+      "minRequirements": [
+        "Android 7.0 (API 24) or newer; Android 11+ recommended for hardware H.264 Low Latency",
+        "Hardware H.264 MediaCodec decoder",
+        "Same LAN/Wi-Fi subnet or approved signaling endpoint for remote connection"
+      ],
+      "installSteps": [
+        "Verify the APK SHA-256 digest against the manifest before sideloading.",
+        "Allow installation from a trusted source on your Android device if sideloading outside Play Store.",
+        "Launch AnyRemote, tap Pair PC, and scan the QR code or enter the 6-digit pairing code shown by the Windows Host tray app."
+      ],
+      "changelog": [
+        "Configured externalized release keystore signing in Gradle without repository secrets.",
+        "Bumped release candidate version to 0.2.0-rc.2+4 (versionCode 4) verified with APK v2 release keystore and physical SM-A166P smoke tests.",
+        "Retains LAN mDNS discovery, Ed25519/HPKE QR pairing, touch-to-mouse gestures, and quick shortcut HUD."
+      ]
+    },
+    {
+      "id": "browser-client",
+      "channel": "rc",
+      "name": "Sara Web Browser Client",
+      "platformLabel": "Chrome, Edge, Firefox & Safari (WebRTC)",
+      "architecture": "Web / ESM (Zero Install)",
+      "fileType": "Web Console SPA",
+      "version": "0.2.0-rc.2",
+      "releaseDate": "2026-12-07",
+      "fileSize": "0.4 MB gzipped bundle",
+      "sha256": "Verified at HTTPS deploy origin via subresource bundle integrity",
+      "signingState": "Verified in local & headless Chrome/Edge/Firefox matrix; invite-only signaling required",
+      "status": "coming_soon",
+      "statusReason": "Web console build is verified across Chrome, Edge, and Firefox; public launch URL stays disabled pending hosted backend & signaling authorization.",
+      "downloadUrl": null,
+      "minRequirements": [
+        "Modern WebRTC-capable browser (Chrome 115+, Edge 115+, Firefox 115+, Safari 16+)",
+        "Invite-only Sara signaling account + paired Windows Host"
+      ],
+      "installSteps": [
+        "Launch the hosted Sara Web Console URL when staging/production access opens.",
+        "Sign in with your invite-only account and verify HTTPS/WSS environment settings.",
+        "Select your paired Windows Host from the Dashboard to stream and control."
+      ],
+      "changelog": [
+        "Implemented browser-side Ed25519/HPKE identity in IndexedDB with memory-only JWT storage.",
+        "Added RTCPeerConnection H.264 codec preference, DataChannel input, and path telemetry HUD."
+      ]
+    },
+    {
+      "id": "windows-host-beta",
+      "channel": "beta",
+      "name": "AnyRemote Windows Host (Beta RC1)",
+      "platformLabel": "Windows 10 / 11 (64-bit x64)",
+      "architecture": "win-x64",
+      "fileType": ".exe (Inno Setup 6 Installer)",
+      "version": "0.2.0-rc.1",
+      "releaseDate": "2026-12-07",
+      "fileSize": "53.8 MB (56,414,306 bytes)",
+      "sha256": "604c1cbed59f8a4fde27ca2792ccff69e7bdbd4d7a7a39de3efbe10d5ddb331a",
+      "signingState": "Archived local RC1 baseline (superseded by 0.2.0-rc.2)",
+      "status": "coming_soon",
+      "statusReason": "Preserved locally as the Phase 7-10 baseline; suppressed from active distribution in favor of 0.2.0-rc.2.",
+      "downloadUrl": null,
+      "minRequirements": [
+        "Windows 10 Version 2004 or Windows 11 (64-bit)"
+      ],
+      "installSteps": [
+        "Use 0.2.0-rc.2 instead for all new validation."
+      ],
+      "changelog": [
+        "Initial Phase 7 RC1 self-contained Inno Setup 6 baseline."
+      ]
+    },
+    {
+      "id": "stable-placeholder",
+      "channel": "stable",
+      "name": "Sara Public Stable Release",
+      "platformLabel": "Windows x64 + Signed Android + Hosted Web Console",
+      "architecture": "Cross-Platform",
+      "fileType": "Signed Installers & Store Releases",
+      "version": "1.0.0 (Planned)",
+      "releaseDate": "Pending Sign-Off",
+      "fileSize": "—",
+      "sha256": "Published upon signed stable tag",
+      "signingState": "Requires commercial Authenticode certificate, Play Upload/App Signing, and external TURN readiness",
+      "status": "coming_soon",
+      "statusReason": "Public GA release opens only after Authenticode signing, same-subnet Wi-Fi physical Android sign-off, and approved cloud relay hosting.",
+      "downloadUrl": null,
+      "minRequirements": [
+        "Windows 10/11 Host or Android 7.0+ Client or Modern WebRTC Browser"
+      ],
+      "installSteps": [
+        "Register on the Beta waitlist to receive verified release-channel notifications."
+      ],
+      "changelog": [
+        "Target stable channel once RC blockers and legal reviews are signed off."
+      ]
+    }
+  ]
+}

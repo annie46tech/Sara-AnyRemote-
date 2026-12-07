@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, Moon, MonitorSmartphone, Sun, X } from 'lucide-react';
+import { Menu, Moon, MonitorSmartphone, Sparkles, Sun, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useMotionPreferences } from '../context/MotionContext';
 
 const PRIMARY_LINKS = [
   { to: '/', label: 'Home' },
@@ -18,10 +19,11 @@ const WEB_APP_URL = (import.meta.env.VITE_WEB_APP_URL as string | undefined)?.tr
 
 export const Navbar: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
+  const { effectiveReducedMotion, toggleReducedMotion } = useMotionPreferences();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
+    `whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
       isActive
         ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
         : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -51,9 +53,25 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={toggleReducedMotion}
+            aria-pressed={effectiveReducedMotion}
+            aria-label={effectiveReducedMotion ? 'Enable 3D motion effects' : 'Enable reduced motion mode'}
+            title={effectiveReducedMotion ? 'Motion reduced (click to enable 3D effects)' : '3D Motion active (click to reduce motion)'}
+            className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+              effectiveReducedMotion
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden xl:inline">{effectiveReducedMotion ? 'Reduced' : '3D FX'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -62,14 +80,14 @@ export const Navbar: React.FC = () => {
             <a
               href={WEB_APP_URL}
               rel="noopener noreferrer"
-              className="hidden rounded-lg border border-sky-500/40 px-3 py-2 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-500/10 sm:inline-flex dark:text-sky-400"
+              className="hidden whitespace-nowrap rounded-lg border border-sky-500/40 px-3 py-2 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-500/10 sm:inline-flex dark:text-sky-400"
             >
               Web Console
             </a>
           ) : (
             <Link
               to="/downloads"
-              className="hidden rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="hidden whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Web Console
             </Link>
@@ -77,7 +95,7 @@ export const Navbar: React.FC = () => {
 
           <Link
             to="/beta"
-            className="hidden rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-sky-500 sm:inline-flex"
+            className="hidden whitespace-nowrap rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-sky-500 sm:inline-flex"
           >
             Join Beta
           </Link>

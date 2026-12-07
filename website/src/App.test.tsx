@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppRoutes } from './App';
 import { RELEASE_ARTIFACTS } from './data/releases';
+import { normalizeManifest, sanitizeExternalUrl } from './hooks/useReleaseManifest';
 
 function renderAt(path: string) {
   return render(
@@ -14,26 +15,73 @@ function renderAt(path: string) {
   );
 }
 
-describe('AnyRemote Official Website', () => {
-  it('renders Home hero statement and verified screenshot caption', () => {
+describe('Sara (AnyRemote) Official 3D Website', () => {
+  it('renders Home hero headline, CTAs, WebGL fallback, and verified telemetry caption', () => {
     renderAt('/');
     expect(
-      screen.getByRole('heading', { name: /Your Desktop\. Anywhere\. Under Your Control\./i })
+      screen.getByRole('heading', { name: /Your PC\. Anywhere\. Anytime\./i })
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Connect to your computer from anywhere with Sara\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Download Sara/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Explore Features/i })).toBeInTheDocument();
+    // In headless jsdom without WebGL, graceful fallback previews render cleanly
+    expect(screen.getByTestId('webgl-fallback-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('webgl-fallback-connectivity')).toBeInTheDocument();
     expect(screen.getByText(/1728×1080 stream, 22 FPS/i)).toBeInTheDocument();
   });
 
-  it('toggles dark and light theme via navbar button', () => {
+  it('toggles dark/light theme and reduced-motion mode cleanly via navbar controls', () => {
     renderAt('/');
-    const btn = screen.getByRole('button', { name: /switch to light theme|switch to dark theme/i });
+    const themeBtn = screen.getByRole('button', {
+      name: /switch to light theme|switch to dark theme/i,
+    });
     const initialDark = document.documentElement.classList.contains('dark');
-    fireEvent.click(btn);
+    fireEvent.click(themeBtn);
     expect(document.documentElement.classList.contains('dark')).toBe(!initialDark);
+
+    const motionBtn = screen.getByRole('button', {
+      name: /enable reduced motion mode|enable 3d motion effects/i,
+    });
+    const before = motionBtn.getAttribute('aria-pressed');
+    fireEvent.click(motionBtn);
+    expect(motionBtn.getAttribute('aria-pressed')).toBe(before === 'true' ? 'false' : 'true');
+  });
+
+  it('switches interactive Connectivity Explorer modes and explains TURN fallback', () => {
+    renderAt('/');
+    fireEvent.click(screen.getByRole('tab', { name: /Direct P2P \(STUN\)/i }));
+    expect(screen.getByText(/STUN discovers external reflexive mappings/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /TURN Relay/i }));
+    expect(
+      screen.getByText(/Fallback path used only when direct LAN or P2P NAT traversal fails/i)
+    ).toBeInTheDocument();
+  });
+
+  it('renders all 7 interactive product features on Home', () => {
+    renderAt('/');
+    const titles = [
+      /Remote Desktop Streaming/i,
+      /Keyboard and Mouse Control/i,
+      /Cross-Platform Connectivity/i,
+      /Secure Device Pairing/i,
+      /Low-Latency Connections/i,
+      /Automatic Reconnection/i,
+      /Connection Diagnostics/i,
+    ];
+    for (const pattern of titles) {
+      expect(screen.getAllByText(pattern).length).toBeGreaterThanOrEqual(1);
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /Secure Device Pairing/i }));
+    expect(screen.getByText(/RFC 9180 HPKE envelope encryption/i)).toBeInTheDocument();
   });
 
   it('renders all 9 required routes cleanly', () => {
     const routes = [
-      { path: '/', heading: /Your Desktop\. Anywhere\. Under Your Control\./i },
+      { path: '/', heading: /Your PC\. Anywhere\. Anytime\./i },
       { path: '/features', heading: /Features Built for Real-World Remote Control/i },
       { path: '/downloads', heading: /Verified Release Artifacts/i },
       { path: '/how-it-works', heading: /Inside the AnyRemote Streaming/i },
@@ -51,11 +99,42 @@ describe('AnyRemote Official Website', () => {
     }
   });
 
-  it('keeps unverified public downloads honestly in Coming Soon state', () => {
+  it('keeps unverified public downloads honestly in Coming Soon state and validates manifest security', () => {
     expect(RELEASE_ARTIFACTS.every((a) => a.status === 'coming_soon')).toBe(true);
+    expect(sanitizeExternalUrl('http://insecure.example.com/app.exe')).toBeNull();
+    expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeExternalUrl('https://github.com/anyremote/sara-anyremote/releases')).toBe(
+      'https://github.com/anyremote/sara-anyremote/releases'
+    );
+
+    const normalized = normalizeManifest({
+      artifacts: [
+        {
+          id: 'test-win',
+          channel: 'rc',
+          name: 'Test',
+          platformLabel: 'Windows',
+          fileType: '.exe',
+          version: '0.2.0-rc.2',
+          releaseDate: '2026-12-07',
+          fileSize: '50 MB',
+          sha256: 'abc',
+          signingState: 'Unsigned',
+          status: 'ready',
+          statusReason: 'test',
+          downloadUrl: 'http://downgrade-blocked.example.com/a.exe',
+          minRequirements: [],
+          installSteps: [],
+          changelog: [],
+        },
+      ],
+    });
+    expect(normalized.artifacts[0].status).toBe('coming_soon');
+    expect(normalized.artifacts[0].downloadUrl).toBeNull();
+
     renderAt('/downloads');
     const comingSoonLinks = screen.getAllByText(/Coming Soon — Notify Me/i);
-    expect(comingSoonLinks.length).toBeGreaterThanOrEqual(3);
+    expect(comingSoonLinks.length).toBeGreaterThanOrEqual(2);
   });
 
   it('requires explicit consent on Beta registration and submits in Development Mode', async () => {

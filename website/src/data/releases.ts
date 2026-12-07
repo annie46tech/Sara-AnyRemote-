@@ -1,11 +1,20 @@
 export type ReleaseArtifactStatus = 'ready' | 'coming_soon';
+export type ReleaseChannel = 'beta' | 'rc' | 'stable';
+
+export interface ReleaseChannelMeta {
+  label: string;
+  description: string;
+}
 
 export interface ReleaseArtifact {
-  id: 'windows-host' | 'android-client' | 'ios-client';
+  id: 'windows-host' | 'android-client' | 'browser-client' | 'ios-client' | string;
+  channel?: ReleaseChannel;
   name: string;
   platformLabel: string;
+  architecture?: string;
   fileType: string;
   version: string;
+  versionCode?: number;
   releaseDate: string;
   fileSize: string;
   sha256: string;
@@ -18,14 +27,26 @@ export interface ReleaseArtifact {
   changelog: string[];
 }
 
+export interface ReleaseManifest {
+  product: string;
+  manifestVersion: number;
+  defaultChannel: ReleaseChannel;
+  githubReleasesBaseUrl?: string;
+  generatedAtUtc: string;
+  channels: Record<ReleaseChannel, ReleaseChannelMeta>;
+  artifacts: ReleaseArtifact[];
+}
+
 const windowsEnvUrl = (import.meta.env.VITE_WINDOWS_DOWNLOAD_URL as string | undefined)?.trim() || '';
 const androidEnvUrl = (import.meta.env.VITE_ANDROID_DOWNLOAD_URL as string | undefined)?.trim() || '';
 
 export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
   {
     id: 'windows-host',
+    channel: 'rc',
     name: 'AnyRemote Windows Host',
     platformLabel: 'Windows 10 / 11 (x64)',
+    architecture: 'win-x64',
     fileType: '.exe (Inno Setup 6 Self-Contained)',
     version: '0.2.0-rc.2',
     releaseDate: '2026-12-07',
@@ -56,10 +77,13 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
   },
   {
     id: 'android-client',
+    channel: 'rc',
     name: 'AnyRemote Android Client',
     platformLabel: 'Android 7.0+ (API 24+)',
+    architecture: 'arm64-v8a / armeabi-v7a / x86_64',
     fileType: '.apk (Signed Release APK)',
     version: '0.2.0-rc.2+4',
+    versionCode: 4,
     releaseDate: '2026-12-07',
     fileSize: '100.4 MB (105,270,926 bytes)',
     sha256: 'b813f2e86560d1c84fd0edd76f2cb8b51f97497e95b2ea4e2ba959232d59c4c4',
