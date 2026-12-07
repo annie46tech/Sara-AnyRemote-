@@ -28,6 +28,7 @@ interface FeatureBlock {
   metricBadge: string;
   previewImage?: string;
   previewAlt?: string;
+  previewFit?: 'landscape' | 'portrait';
 }
 
 const FEATURE_BLOCKS: FeatureBlock[] = [
@@ -45,8 +46,9 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Cpu,
     vignette: 'pipeline',
     metricBadge: 'H.264 / HEVC Optional',
-    previewImage: '/screenshots/release_conn_desktop.png',
-    previewAlt: 'Sara live H.264 desktop preview',
+    previewImage: '/screenshots/release_fullscreen_notepad.png',
+    previewAlt: 'Sara live H.264 remote desktop session stream',
+    previewFit: 'landscape',
   },
   {
     id: 'input-control',
@@ -62,8 +64,9 @@ const FEATURE_BLOCKS: FeatureBlock[] = [
     icon: Keyboard,
     vignette: 'pipeline',
     metricBadge: 'Dual WebRTC DataChannels',
-    previewImage: '/screenshots/fullscreen_with_hud.png',
-    previewAlt: 'Sara mobile touch and modifier HUD',
+    previewImage: '/screenshots/release_conn_desktop.png',
+    previewAlt: 'Sara Android mobile session telemetry and stream preset bar',
+    previewFit: 'portrait',
   },
   {
     id: 'cross-platform',
@@ -150,15 +153,15 @@ export const FeaturesShowcase: React.FC = () => {
     <section
       id="product-features"
       aria-labelledby="features-showcase-heading"
-      className="section-shell py-20"
+      className="section-shell py-14 lg:py-20"
     >
       <div className="max-w-2xl">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
+        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
           Architecture &amp; Capabilities
         </span>
         <h2
           id="features-showcase-heading"
-          className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl"
+          className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
         >
           Engineered for Responsiveness, Built Around Explicit Trust
         </h2>
@@ -177,29 +180,31 @@ export const FeaturesShowcase: React.FC = () => {
                 onClick={() => setActiveId(feat.id)}
                 className={`gsap-reveal flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-all ${
                   active
-                    ? 'border-sky-500/60 bg-slate-900/90 shadow-lg shadow-sky-500/10'
-                    : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700 hover:bg-slate-900/50'
+                    ? 'border-sky-500/60 bg-white shadow-lg shadow-sky-500/10 dark:bg-slate-900/90'
+                    : 'border-slate-200/80 bg-white/70 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-950/60 dark:hover:border-slate-700 dark:hover:bg-slate-900/50'
                 }`}
               >
                 <span
                   className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
                     active
-                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-400'
-                      : 'border-slate-800 bg-slate-900 text-slate-400'
+                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                      : 'border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-sky-600 dark:text-sky-400">
                       {feat.eyebrow}
                     </span>
-                    <span className="rounded border border-slate-700/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                    <span className="rounded border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700/80 dark:text-slate-300">
                       {feat.metricBadge}
                     </span>
                   </div>
-                  <h3 className="mt-1 text-base font-bold text-white">{feat.title}</h3>
+                  <h3 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                    {feat.title}
+                  </h3>
                 </div>
               </button>
             );
@@ -209,18 +214,27 @@ export const FeaturesShowcase: React.FC = () => {
         {/* Visual Showcase Panel */}
         <motion.div
           key={activeFeature.id}
-          initial={{ opacity: 0.75, y: 8 }}
+          initial={{ opacity: 0.78, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-gradient-to-br from-[#071026] via-[#0b1530] to-[#040814] p-6 backdrop-blur-xl"
+          transition={{ duration: 0.24 }}
+          className="surface-card flex flex-col justify-between p-6"
         >
           <div>
-            <div className="relative h-56 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/90">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="font-mono text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                {activeFeature.eyebrow}
+              </span>
+              <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                {activeFeature.metricBadge}
+              </span>
+            </div>
+
+            <div className="relative h-64 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               {activeFeature.previewImage ? (
                 <img
                   src={activeFeature.previewImage}
                   alt={activeFeature.previewAlt ?? activeFeature.title}
-                  className="h-full w-full object-cover object-center opacity-90"
+                  className="h-full w-full object-contain p-1.5"
                   loading="lazy"
                 />
               ) : (
@@ -236,31 +250,26 @@ export const FeaturesShowcase: React.FC = () => {
                   <LazyFeatureVignette3D variant={activeFeature.vignette} />
                 </SceneCanvas>
               )}
-
-              <div className="absolute bottom-3 left-3 rounded-lg border border-sky-500/30 bg-slate-950/85 px-3 py-1.5 font-mono text-[11px] text-sky-300 backdrop-blur">
-                {activeFeature.metricBadge}
-              </div>
             </div>
 
-            <span className="mt-6 inline-block font-mono text-xs uppercase tracking-wider text-sky-400">
-              {activeFeature.eyebrow}
-            </span>
-            <h3 className="mt-1 text-2xl font-bold text-white">{activeFeature.title}</h3>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+            <h3 className="mt-6 text-2xl font-bold text-slate-900 dark:text-white">
+              {activeFeature.title}
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {activeFeature.description}
             </p>
 
-            <ul className="mt-5 space-y-2.5 text-sm text-slate-300">
+            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
               {activeFeature.highlights.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="mt-6 border-t border-slate-800 pt-4 font-mono text-[11px] text-slate-400">
+          <div className="mt-6 border-t border-slate-200 pt-4 font-mono text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
             Active Subsystem Telemetry: Verifiable via open-protocol WireCodec &amp; RTCP stats
           </div>
         </motion.div>

@@ -36,9 +36,9 @@ export const Navbar: React.FC = () => {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-sky-400 dark:bg-sky-500/15">
             <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-base font-bold text-slate-900 dark:text-white">AnyRemote</span>
+          <span className="text-base font-bold text-slate-900 dark:text-white">Sara</span>
           <span className="hidden rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400 sm:inline-block">
-            Beta
+            AnyRemote
           </span>
         </Link>
 

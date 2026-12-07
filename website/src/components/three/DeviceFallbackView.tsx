@@ -74,9 +74,9 @@ export const DeviceFallbackView: React.FC<DeviceFallbackViewProps> = ({
             <span className="font-mono text-emerald-400">1080p • AMF H.264</span>
           </div>
           <img
-            src="/screenshots/release_conn_desktop.png"
+            src="/screenshots/release_fullscreen_notepad.png"
             alt="Sara Windows desktop session preview"
-            className="h-44 w-full rounded-lg object-cover"
+            className="h-44 w-full rounded-lg bg-slate-950 object-contain"
             loading="lazy"
           />
         </div>
@@ -87,12 +87,12 @@ export const DeviceFallbackView: React.FC<DeviceFallbackViewProps> = ({
               <Smartphone className="h-3 w-3 text-sky-400" aria-hidden="true" />
               Android Client
             </span>
-            <span className="font-mono text-sky-400">Touch HUD</span>
+            <span className="font-mono text-sky-400">Live Stats</span>
           </div>
           <img
-            src="/screenshots/fullscreen_with_hud.png"
-            alt="Sara Android touch HUD preview"
-            className="h-44 w-full rounded-lg object-cover"
+            src="/screenshots/release_conn_desktop.png"
+            alt="Sara Android connection stats preview"
+            className="h-44 w-full rounded-lg bg-slate-950 object-contain"
             loading="lazy"
           />
         </div>

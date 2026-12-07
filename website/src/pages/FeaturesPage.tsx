@@ -32,8 +32,8 @@ const TAB_SECTIONS = [
       'Fullscreen HUD dock exposing Ctrl, Alt, Shift, Win, Esc, Tab, and Del with sticky modifier support.',
       'Compact binary DataChannel wire codec shared between C# host and Dart client.',
     ],
-    screenshot: '/screenshots/fullscreen_with_hud.png',
-    screenshotAlt: 'AnyRemote Fullscreen HUD with modifier and mouse shortcut bar',
+    screenshot: '/screenshots/release_fullscreen_notepad.png',
+    screenshotAlt: 'AnyRemote Fullscreen HUD with live telemetry and remote controls',
   },
   {
     value: 'identity',
