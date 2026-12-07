@@ -99,12 +99,26 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     }
   });
 
-  it('keeps unverified public downloads honestly in Coming Soon state and validates manifest security', () => {
-    expect(RELEASE_ARTIFACTS.every((a) => a.status === 'coming_soon')).toBe(true);
+  it('exposes verified GitHub Release downloads and validates manifest security', () => {
+    const winArtifact = RELEASE_ARTIFACTS.find((a) => a.id === 'windows-host');
+    const androidArtifact = RELEASE_ARTIFACTS.find((a) => a.id === 'android-client');
+    const iosArtifact = RELEASE_ARTIFACTS.find((a) => a.id === 'ios-client');
+
+    expect(winArtifact?.status).toBe('ready');
+    expect(winArtifact?.downloadUrl).toContain(
+      'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/'
+    );
+    expect(androidArtifact?.status).toBe('ready');
+    expect(androidArtifact?.downloadUrl).toContain(
+      'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/'
+    );
+    expect(iosArtifact?.status).toBe('coming_soon');
+    expect(iosArtifact?.downloadUrl).toBeNull();
+
     expect(sanitizeExternalUrl('http://insecure.example.com/app.exe')).toBeNull();
     expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
-    expect(sanitizeExternalUrl('https://github.com/anyremote/sara-anyremote/releases')).toBe(
-      'https://github.com/anyremote/sara-anyremote/releases'
+    expect(sanitizeExternalUrl('https://github.com/annie46tech/Sara-AnyRemote-/releases')).toBe(
+      'https://github.com/annie46tech/Sara-AnyRemote-/releases'
     );
 
     const normalized = normalizeManifest({
@@ -139,8 +153,16 @@ describe('Sara (AnyRemote) Official 3D Website', () => {
     renderAt('/downloads');
     expect(screen.getByText(/^win-x64$/i)).toBeInTheDocument();
     expect(screen.getByText(/\(code 4\)/i)).toBeInTheDocument();
-    const comingSoonLinks = screen.getAllByText(/Coming Soon — Notify Me/i);
-    expect(comingSoonLinks.length).toBeGreaterThanOrEqual(2);
+    const downloadLinks = screen.getAllByRole('link', { name: /Download Verified Build/i });
+    expect(downloadLinks.length).toBe(2);
+    expect(downloadLinks[0]).toHaveAttribute(
+      'href',
+      'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Host-Setup-0.2.0-rc.2.exe'
+    );
+    expect(downloadLinks[1]).toHaveAttribute(
+      'href',
+      'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Android-0.2.0-rc.2.4.apk'
+    );
   });
 
   it('requires explicit consent on Beta registration and submits in Development Mode', async () => {

@@ -23,7 +23,7 @@ export interface DownloadCenterSectionProps {
 }
 
 export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ compact = false }) => {
-  const { manifest, source } = useReleaseManifest();
+  const { manifest } = useReleaseManifest();
   const [activeChannel, setActiveChannel] = useState<ReleaseChannel>(manifest.defaultChannel);
   const [selectedArtifact, setSelectedArtifact] = useState<ReleaseArtifact | null>(null);
 
@@ -31,6 +31,9 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
     (item) => (item.channel ?? 'rc') === activeChannel
   );
   const channelMeta = manifest.channels[activeChannel];
+  const hasReadyArtifacts = visibleArtifacts.some(
+    (item) => item.status === 'ready' && item.downloadUrl !== null
+  );
 
   return (
     <section
@@ -57,9 +60,20 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
             </h1>
           )}
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            Metadata loads dynamically from{' '}
-            <code className="font-mono text-xs">/manifest/releases.json</code> ({source} source).
-            Installers publish via GitHub Releases only after signing and final authorization.
+            Verify every installer against its SHA-256 digest before running. Hosted via{' '}
+            {manifest.githubReleasesBaseUrl ? (
+              <a
+                href={manifest.githubReleasesBaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#4f6ef7] underline decoration-[#4f6ef7]/40 underline-offset-2 hover:text-[#3b5bdb] dark:text-sky-400"
+              >
+                GitHub Releases
+              </a>
+            ) : (
+              'GitHub Releases'
+            )}
+            .
           </p>
         </div>
 
@@ -93,11 +107,13 @@ export const DownloadCenterSection: React.FC<DownloadCenterSectionProps> = ({ co
 
       <div className="mt-6">
         <StatusBanner
-          title={channelMeta?.label ?? 'Strict Release Verification Policy'}
+          title={channelMeta?.label ?? 'Verified Release Channel'}
           description={
             channelMeta?.description ??
-            'Public binary downloads remain in Coming Soon state until commercial Authenticode signing (Windows) and live Wi-Fi LAN video sign-off (Android) are approved.'
+            'Download verified installers from GitHub Releases and verify SHA-256 checksums before installation.'
           }
+          showDevModeSuffix={false}
+          tone={hasReadyArtifacts ? 'verified' : 'warning'}
         />
       </div>
 

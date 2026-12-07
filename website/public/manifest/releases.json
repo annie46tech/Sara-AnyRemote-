@@ -2,8 +2,8 @@
   "product": "Sara (AnyRemote)",
   "manifestVersion": 1,
   "defaultChannel": "rc",
-  "githubReleasesBaseUrl": "https://github.com/anyremote/sara-anyremote/releases",
-  "generatedAtUtc": "2026-12-07T10:30:00Z",
+  "githubReleasesBaseUrl": "https://github.com/annie46tech/Sara-AnyRemote-/releases",
+  "generatedAtUtc": "2026-12-07T12:10:00Z",
   "channels": {
     "beta": {
       "label": "Private Beta Archive",
@@ -11,7 +11,7 @@
     },
     "rc": {
       "label": "Release Candidate (0.2.0-rc.2)",
-      "description": "Current verification candidate with reproducible SHA-256 verification and physical Android 16 (SM-A166P) USB-ADB sign-off. Public binary uploads remain disabled pending final approval."
+      "description": "Latest Release Candidate installers with verified SHA-256 digests, hosted directly on GitHub Releases."
     },
     "stable": {
       "label": "Stable Public Release",
@@ -30,10 +30,10 @@
       "releaseDate": "2026-12-07",
       "fileSize": "53.8 MB (56,393,058 bytes)",
       "sha256": "4b4442ed1afaef223af5f1b5a66d4e0837ba594fb03e740107752c60e622f2fd",
-      "signingState": "Unsigned local RC installer (Authenticode certificate pending)",
-      "status": "coming_soon",
-      "statusReason": "Compiled and locally verified cleanly; public GitHub Releases download remains disabled until Authenticode signing approval.",
-      "downloadUrl": null,
+      "signingState": "Unsigned preview installer (Windows SmartScreen may prompt — verify SHA-256 before running)",
+      "status": "ready",
+      "statusReason": "Ready for download via GitHub Releases (v0.2.0-rc.2). Verify the SHA-256 digest before installing.",
+      "downloadUrl": "https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Host-Setup-0.2.0-rc.2.exe",
       "minRequirements": [
         "Windows 10 Version 2004 (Build 19041) or Windows 11 (64-bit x64)",
         "DirectX 11 compatible GPU (AMD AMF, NVIDIA NVENC, Intel QSV, or software fallback)",
@@ -63,10 +63,10 @@
       "releaseDate": "2026-12-07",
       "fileSize": "100.4 MB (105,270,926 bytes)",
       "sha256": "b813f2e86560d1c84fd0edd76f2cb8b51f97497e95b2ea4e2ba959232d59c4c4",
-      "signingState": "Signed with release upload keystore (APK v2 RSA-2048); physical Android 16 (SM-A166P) USB-ADB verified, live Wi-Fi video pending",
-      "status": "coming_soon",
-      "statusReason": "Release APK signed and verified on physical Android 16 hardware (USB-ADB pairing, DTLS-SRTP & lifecycle); public GitHub Releases download opens after Wi-Fi LAN video sign-off.",
-      "downloadUrl": null,
+      "signingState": "Signed Release APK (APK v2 RSA-2048)",
+      "status": "ready",
+      "statusReason": "Ready for download via GitHub Releases (v0.2.0-rc.2). Verify the SHA-256 digest before sideloading.",
+      "downloadUrl": "https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Android-0.2.0-rc.2.4.apk",
       "minRequirements": [
         "Android 7.0 (API 24) or newer; Android 11+ recommended for hardware H.264 Low Latency",
         "Hardware H.264 MediaCodec decoder",

@@ -15,7 +15,7 @@ const FALLBACK_CHANNELS: Record<ReleaseChannel, ReleaseChannelMeta> = {
   rc: {
     label: 'Release Candidate (0.2.0-rc.2)',
     description:
-      'Verified offline release candidate with SHA-256 verification and physical Android 16 (SM-A166P) USB-ADB sign-off.',
+      'Latest Release Candidate installers with verified SHA-256 digests, hosted directly on GitHub Releases.',
   },
   stable: {
     label: 'Stable Public Release',
@@ -27,8 +27,8 @@ const FALLBACK_MANIFEST: ReleaseManifest = {
   product: 'Sara (AnyRemote)',
   manifestVersion: 1,
   defaultChannel: 'rc',
-  githubReleasesBaseUrl: 'https://github.com/anyremote/sara-anyremote/releases',
-  generatedAtUtc: '2026-12-07T10:30:00Z',
+  githubReleasesBaseUrl: 'https://github.com/annie46tech/Sara-AnyRemote-/releases',
+  generatedAtUtc: '2026-12-07T12:10:00Z',
   channels: FALLBACK_CHANNELS,
   artifacts: RELEASE_ARTIFACTS.map((item) => ({
     ...item,

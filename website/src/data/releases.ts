@@ -37,8 +37,17 @@ export interface ReleaseManifest {
   artifacts: ReleaseArtifact[];
 }
 
-const windowsEnvUrl = (import.meta.env.VITE_WINDOWS_DOWNLOAD_URL as string | undefined)?.trim() || '';
-const androidEnvUrl = (import.meta.env.VITE_ANDROID_DOWNLOAD_URL as string | undefined)?.trim() || '';
+const DEFAULT_WINDOWS_DOWNLOAD_URL =
+  'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Host-Setup-0.2.0-rc.2.exe';
+const DEFAULT_ANDROID_DOWNLOAD_URL =
+  'https://github.com/annie46tech/Sara-AnyRemote-/releases/download/v0.2.0-rc.2/AnyRemote-Android-0.2.0-rc.2.4.apk';
+
+const windowsEnvUrl =
+  (import.meta.env.VITE_WINDOWS_DOWNLOAD_URL as string | undefined)?.trim() ||
+  DEFAULT_WINDOWS_DOWNLOAD_URL;
+const androidEnvUrl =
+  (import.meta.env.VITE_ANDROID_DOWNLOAD_URL as string | undefined)?.trim() ||
+  DEFAULT_ANDROID_DOWNLOAD_URL;
 
 export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
   {
@@ -52,10 +61,11 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     releaseDate: '2026-12-07',
     fileSize: '53.8 MB (56,393,058 bytes)',
     sha256: '4b4442ed1afaef223af5f1b5a66d4e0837ba594fb03e740107752c60e622f2fd',
-    signingState: 'Unsigned local RC installer (Authenticode certificate pending)',
+    signingState:
+      'Unsigned preview installer (Windows SmartScreen may prompt — verify SHA-256 before running)',
     status: windowsEnvUrl ? 'ready' : 'coming_soon',
     statusReason: windowsEnvUrl
-      ? 'Signed Windows Host installer available for download.'
+      ? 'Ready for download via GitHub Releases (v0.2.0-rc.2). Verify the SHA-256 digest before installing.'
       : 'Local self-contained installer built and install/uninstall verified; public download opens once Authenticode commercial code signing is applied.',
     downloadUrl: windowsEnvUrl || null,
     minRequirements: [
@@ -87,10 +97,10 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
     releaseDate: '2026-12-07',
     fileSize: '100.4 MB (105,270,926 bytes)',
     sha256: 'b813f2e86560d1c84fd0edd76f2cb8b51f97497e95b2ea4e2ba959232d59c4c4',
-    signingState: 'Signed with release upload keystore (APK v2 RSA-2048); physical Android 16 (SM-A166P) USB-ADB verified, live Wi-Fi video pending',
+    signingState: 'Signed Release APK (APK v2 RSA-2048)',
     status: androidEnvUrl ? 'ready' : 'coming_soon',
     statusReason: androidEnvUrl
-      ? 'Verified Android APK ready for download.'
+      ? 'Ready for download via GitHub Releases (v0.2.0-rc.2). Verify the SHA-256 digest before sideloading.'
       : 'Release APK signed and verified on physical Android 16 hardware (USB-ADB pairing, DTLS-SRTP & lifecycle); public download awaits Wi-Fi LAN video sign-off.',
     downloadUrl: androidEnvUrl || null,
     minRequirements: [
