@@ -250,6 +250,11 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
                 mergedIce.Add(new RTCIceServer { urls = stun });
             }
         }
+        if (_settings.ConnectivityMode != ConnectivityEnvironment.LanOnly && mergedIce.Count == 0)
+        {
+            mergedIce.Add(new RTCIceServer { urls = "stun:stun.l.google.com:19302" });
+            mergedIce.Add(new RTCIceServer { urls = "stun:stun.cloudflare.com:3478" });
+        }
 
         var config = new RTCConfiguration
         {

@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/config/connectivity_config.dart';
 import '../../core/crypto/base_codecs.dart';
 import '../../core/crypto/device_identity.dart';
 import '../../core/network/lan_signaling_client.dart';
@@ -92,7 +94,27 @@ class _PairScreenState extends ConsumerState<PairScreen> with SingleTickerProvid
       });
 
       client = LanSignalingClient(identity);
-      await client.connect(parsed.signalingUrl);
+      final isCloudQr = parsed.signalingUrl.startsWith('wss://');
+      if (isCloudQr) {
+        final curCloud = ref.read(cloudSettingsProvider);
+        if (!curCloud.isCloudConfigured) {
+          await ref.read(cloudSettingsProvider.notifier).update(CloudEndpointSettings(
+                environment: ConnectivityEnvironment.production,
+                signalingUrl: parsed.signalingUrl,
+                stunUrl: curCloud.stunUrl,
+              ));
+        }
+        await client.connectCloudAndAuthenticate(
+          wsUrl: parsed.signalingUrl,
+          targetHostId: parsed.hostId,
+          targetHostName: parsed.hostName,
+          targetHostEd25519Pub: parsed.hostEd25519Pub,
+          targetHostX25519Pub: parsed.hostX25519Pub,
+          clientName: _deviceLabel(),
+        );
+      } else {
+        await client.connect(parsed.signalingUrl);
+      }
 
       final result = await client.sendPairRequest(
         clientName: _deviceLabel(),
@@ -137,12 +159,12 @@ class _PairScreenState extends ConsumerState<PairScreen> with SingleTickerProvid
   }
 
   Future<void> _submitManualPair() async {
-    final ip = _ipCtrl.text.trim();
+    final target = _ipCtrl.text.trim();
     final port = int.tryParse(_portCtrl.text.trim()) ?? 47832;
     final code = _codeCtrl.text.replaceAll(RegExp(r'\s+'), '');
 
-    if (ip.isEmpty) {
-      setState(() => _errorText = 'Enter your Windows PC Wi-Fi IP address.');
+    if (target.isEmpty) {
+      setState(() => _errorText = 'Enter your Windows PC Wi-Fi IP or PC ID (e.g. PC-XXXX-XXXX).');
       return;
     }
     if (code.length != 6) {
@@ -150,20 +172,42 @@ class _PairScreenState extends ConsumerState<PairScreen> with SingleTickerProvid
       return;
     }
 
+    final isCloudHostId = target.toUpperCase().startsWith('PC-');
+    final cloudCfg = ref.read(cloudSettingsProvider);
+    if (isCloudHostId && !cloudCfg.isCloudConfigured) {
+      setState(() => _errorText = 'Configure your Cloud Signaling URL on Home (cloud icon) to pair by PC ID.');
+      return;
+    }
+
     setState(() {
       _isBusy = true;
       _errorText = null;
-      _statusText = 'Connecting to $ip:$port...';
+      _statusText = isCloudHostId
+          ? 'Connecting via Cloud WAN to ${target.toUpperCase()}...'
+          : 'Connecting to $target:$port...';
       _sasCode = null;
     });
 
     LanSignalingClient? client;
     try {
       final identity = await ref.read(deviceIdentityProvider.future);
-      final wsUrl = ip.startsWith('ws://') ? ip : 'ws://$ip:$port/ws';
+      final wsUrl = isCloudHostId
+          ? cloudCfg.signalingUrl.trim()
+          : (target.startsWith('ws://') || target.startsWith('wss://') ? target : 'ws://$target:$port/ws');
 
       client = LanSignalingClient(identity);
-      final ch = await client.connect(wsUrl);
+      final ch = isCloudHostId
+          ? await client.connectCloudAndAuthenticate(
+              wsUrl: wsUrl,
+              targetHostId: target.toUpperCase(),
+              targetHostName: target.toUpperCase(),
+              targetHostEd25519Pub: Uint8List(32),
+              targetHostX25519Pub: Uint8List(32),
+              clientName: _deviceLabel(),
+            )
+          : (wsUrl.startsWith('wss://')
+              ? throw StateError('Enter your PC ID (PC-XXXX-XXXX) to pair over Cloud Signaling.')
+              : await client.connect(wsUrl));
 
       setState(() {
         _statusText = 'Check ${ch.hostName} approval dialog and click Approve...';
@@ -185,7 +229,7 @@ class _PairScreenState extends ConsumerState<PairScreen> with SingleTickerProvid
         ed25519PubB64Url: toBase64Url(result.hostEd25519Pub),
         x25519PubB64Url: toBase64Url(result.hostX25519Pub),
         lastWsUrl: wsUrl,
-        lastIpAddress: ip,
+        lastIpAddress: isCloudHostId ? null : target,
         wsPort: port,
         pairedAtUtc: DateTime.now().toUtc(),
         lastSeenUtc: DateTime.now().toUtc(),
@@ -320,8 +364,8 @@ class _PairScreenState extends ConsumerState<PairScreen> with SingleTickerProvid
                           controller: _ipCtrl,
                           keyboardType: TextInputType.url,
                           decoration: const InputDecoration(
-                            labelText: 'Windows PC Wi-Fi IP',
-                            hintText: '192.168.1.50',
+                            labelText: 'PC Wi-Fi IP or PC ID',
+                            hintText: '192.168.1.50 or PC-XXXX-XXXX',
                             prefixIcon: Icon(Icons.lan_rounded),
                           ),
                         ),

@@ -270,7 +270,9 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
             {
                 hostId = HostDeviceId,
                 hostName = _settings.DeviceName,
-                sas = pending.ShortAuthString
+                sas = pending.ShortAuthString,
+                ed25519Pub = DeviceIdentity.ToBase64Url(_trustStore.HostIdentity.Ed25519PublicKey),
+                x25519Pub = DeviceIdentity.ToBase64Url(_trustStore.HostIdentity.X25519PublicKey)
             }),
             TimestampUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         }).ConfigureAwait(false);

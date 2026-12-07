@@ -70,16 +70,19 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
     _mouseSeq = 0;
 
     final profile = connectivity ?? ConnectivityProfile.lanOnly();
-    final useCloud = profile.usesCloudSignaling && (overrideWsUrl == null || overrideWsUrl.isEmpty);
-    final wsUrl = (overrideWsUrl != null && overrideWsUrl.isNotEmpty)
+    final lanCandidate = (overrideWsUrl != null && overrideWsUrl.isNotEmpty)
         ? overrideWsUrl
-        : (useCloud ? profile.cloudSignalingUrl! : host.lastWsUrl);
-    if (wsUrl.isEmpty) {
+        : (!host.lastWsUrl.startsWith('wss://') ? host.lastWsUrl : '');
+    final cloudCandidate = profile.usesCloudSignaling
+        ? profile.cloudSignalingUrl!
+        : (host.lastWsUrl.startsWith('wss://') ? host.lastWsUrl : '');
+
+    if (lanCandidate.isEmpty && cloudCandidate.isEmpty) {
       state = RemoteSessionState(
         phase: SessionPhase.error,
         host: host,
         statusText: 'No signaling WebSocket endpoint known for this PC',
-        errorMessage: 'Discover this PC on Wi-Fi or configure a cloud signaling endpoint.',
+        errorMessage: 'Discover this PC on Wi-Fi or configure your Cloud Signaling server.',
       );
       return;
     }
@@ -94,36 +97,55 @@ class RemoteSessionController extends Notifier<RemoteSessionState> {
         await WakelockPlus.enable();
       } catch (_) {}
 
-      state = RemoteSessionState(
-        phase: SessionPhase.connectingSignaling,
-        host: host,
-        statusText: useCloud
-            ? 'Connecting to Sara cloud signaling for ${host.hostName}...'
-            : 'Connecting to ${host.hostName} on Wi-Fi...',
-      );
-
       final sig = LanSignalingClient(identity);
       _signaling = sig;
-      if (useCloud) {
+
+      bool connectedViaCloud = false;
+      if (lanCandidate.isNotEmpty) {
+        state = RemoteSessionState(
+          phase: SessionPhase.connectingSignaling,
+          host: host,
+          statusText: 'Connecting to ${host.hostName} on Wi-Fi...',
+        );
+
+        try {
+          // Use a snappy probe timeout when Cloud fallback is available so kilometers-away connections fail over fast.
+          final lanTimeout = cloudCandidate.isNotEmpty
+              ? const Duration(seconds: 3)
+              : const Duration(seconds: 6);
+          final challenge = await sig.connect(lanCandidate, timeout: lanTimeout);
+
+          if (challenge.hostId.toUpperCase() != host.hostId.toUpperCase()) {
+            throw StateError('Connected PC ID (${challenge.hostId}) does not match expected host (${host.hostId}).');
+          }
+
+          state = state.copyWith(
+            phase: SessionPhase.authenticatingSignaling,
+            statusText: 'Authenticating Ed25519 identity...',
+          );
+          await sig.authenticate();
+        } catch (lanErr) {
+          if (cloudCandidate.isEmpty) rethrow;
+          debugPrint('[AnyRemote] LAN unreachable ($lanErr); falling back to Cloud WAN ($cloudCandidate)');
+          connectedViaCloud = true;
+        }
+      } else {
+        connectedViaCloud = true;
+      }
+
+      if (connectedViaCloud) {
+        state = RemoteSessionState(
+          phase: SessionPhase.connectingSignaling,
+          host: host,
+          statusText: 'Connecting to Sara Cloud WAN for ${host.hostName}...',
+        );
         await sig.connectCloudAndAuthenticate(
-          wsUrl: wsUrl,
+          wsUrl: cloudCandidate,
           targetHostId: host.hostId,
           targetHostName: host.hostName,
           targetHostEd25519Pub: host.ed25519PublicKey,
           targetHostX25519Pub: host.x25519PublicKey,
         );
-      } else {
-        final challenge = await sig.connect(wsUrl);
-
-        if (challenge.hostId.toUpperCase() != host.hostId.toUpperCase()) {
-          throw StateError('Connected PC ID (${challenge.hostId}) does not match expected host (${host.hostId}).');
-        }
-
-        state = state.copyWith(
-          phase: SessionPhase.authenticatingSignaling,
-          statusText: 'Authenticating Ed25519 identity...',
-        );
-        await sig.authenticate();
       }
 
       _sigSub = sig.envelopes.listen(_onSignalingEnvelope);

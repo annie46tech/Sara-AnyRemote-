@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/config/connectivity_config.dart';
 import '../../core/network/mdns_discovery.dart';
 import '../../core/storage/trust_store.dart';
 
@@ -17,6 +18,7 @@ class HomeScreen extends ConsumerWidget {
     final identityAsync = ref.watch(deviceIdentityProvider);
     final hostsAsync = ref.watch(trustedHostsProvider);
     final discoveredAsync = ref.watch(discoveredPcsProvider);
+    final cloudCfg = ref.watch(cloudSettingsProvider);
     final session = ref.watch(remoteSessionProvider);
 
     final discoveredById = <String, DiscoveredPc>{};
@@ -50,6 +52,14 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
+            tooltip: 'Cloud WAN Server Settings',
+            icon: Icon(
+              cloudCfg.isCloudConfigured ? Icons.cloud_done_rounded : Icons.cloud_queue_rounded,
+              color: cloudCfg.isCloudConfigured ? AppColors.success : null,
+            ),
+            onPressed: () => _showCloudSettingsDialog(context, ref),
+          ),
+          IconButton(
             tooltip: 'Refresh Wi-Fi Discovery',
             icon: const Icon(Icons.radar_rounded),
             onPressed: () {
@@ -80,6 +90,11 @@ class HomeScreen extends ConsumerWidget {
           children: [
             if (identityAsync.hasValue)
               _IdentityChipRow(deviceId: identityAsync.value!.deviceId),
+            const SizedBox(height: 8),
+            _CloudStatusChip(
+              settings: cloudCfg,
+              onTap: () => _showCloudSettingsDialog(context, ref),
+            ),
             const SizedBox(height: 16),
 
             if (session.isConnected && session.host != null) ...[
@@ -220,6 +235,94 @@ class HomeScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _showCloudSettingsDialog(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(cloudSettingsProvider);
+    var selectedEnv = current.environment;
+    final urlCtrl = TextEditingController(text: current.signalingUrl);
+    final stunCtrl = TextEditingController(text: current.stunUrl);
+
+    final saved = await showDialog<CloudEndpointSettings>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Remote Cloud WAN (Km-Away)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'When on mobile data or remote Wi-Fi, AnyRemote automatically tries LAN first and fails over to your Signaling Server.',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<ConnectivityEnvironment>(
+                  initialValue: selectedEnv,
+                  decoration: const InputDecoration(labelText: 'Network Mode'),
+                  items: const [
+                    DropdownMenuItem(value: ConnectivityEnvironment.lanOnly, child: Text('LAN Only (Same Wi-Fi)')),
+                    DropdownMenuItem(value: ConnectivityEnvironment.production, child: Text('Production Cloud (WSS)')),
+                    DropdownMenuItem(value: ConnectivityEnvironment.cloudStaging, child: Text('Cloud Staging (WSS)')),
+                    DropdownMenuItem(value: ConnectivityEnvironment.localDev, child: Text('Local Dev (ws://)')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setModalState(() => selectedEnv = val);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: urlCtrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Signaling Server URL',
+                    hintText: 'wss://signal.example.com/ws',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: stunCtrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Fallback STUN URL',
+                    hintText: 'stun:stun.l.google.com:19302',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final url = urlCtrl.text.trim();
+                if ((selectedEnv == ConnectivityEnvironment.production ||
+                        selectedEnv == ConnectivityEnvironment.cloudStaging) &&
+                    !url.toLowerCase().startsWith('wss://')) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Production/Staging requires a wss:// URL.')),
+                  );
+                  return;
+                }
+                Navigator.pop(
+                  ctx,
+                  CloudEndpointSettings(
+                    environment: selectedEnv,
+                    signalingUrl: url,
+                    stunUrl: stunCtrl.text.trim(),
+                  ),
+                );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != null) {
+      await ref.read(cloudSettingsProvider.notifier).update(saved);
+    }
+  }
+
   static String _extractIp(String wsUrl) {
     return Uri.tryParse(wsUrl)?.host ?? '';
   }
@@ -256,6 +359,61 @@ class _IdentityChipRow extends StatelessWidget {
             ),
             const Spacer(),
             Icon(Icons.copy_rounded, size: 15, color: theme.colorScheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CloudStatusChip extends StatelessWidget {
+  final CloudEndpointSettings settings;
+  final VoidCallback onTap;
+
+  const _CloudStatusChip({required this.settings, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final configured = settings.isCloudConfigured;
+    final hostLabel = configured ? (Uri.tryParse(settings.signalingUrl)?.host ?? settings.signalingUrl) : '';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: configured
+              ? AppColors.success.withValues(alpha: 0.10)
+              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: configured ? AppColors.success.withValues(alpha: 0.35) : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              configured ? Icons.public_rounded : Icons.wifi_rounded,
+              size: 16,
+              color: configured ? AppColors.success : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                configured
+                    ? 'Cloud WAN Ready ($hostLabel)'
+                    : 'Wi-Fi LAN Mode • Tap to configure Cloud WAN',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: configured ? AppColors.success : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Icon(Icons.tune_rounded, size: 15, color: theme.colorScheme.onSurfaceVariant),
           ],
         ),
       ),

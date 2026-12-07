@@ -2,8 +2,43 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../config/connectivity_config.dart';
 import '../crypto/base_codecs.dart';
 import '../crypto/device_identity.dart';
+
+class CloudEndpointSettings {
+  final ConnectivityEnvironment environment;
+  final String signalingUrl;
+  final String stunUrl;
+
+  const CloudEndpointSettings({
+    this.environment = ConnectivityEnvironment.lanOnly,
+    this.signalingUrl = '',
+    this.stunUrl = 'stun:stun.l.google.com:19302',
+  });
+
+  bool get isCloudConfigured =>
+      environment != ConnectivityEnvironment.lanOnly && signalingUrl.trim().isNotEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'environment': environment.name,
+        'signalingUrl': signalingUrl,
+        'stunUrl': stunUrl,
+      };
+
+  factory CloudEndpointSettings.fromJson(Map<String, dynamic> json) {
+    final envStr = json['environment'] as String? ?? 'lanOnly';
+    final env = ConnectivityEnvironment.values.firstWhere(
+      (e) => e.name == envStr,
+      orElse: () => ConnectivityEnvironment.lanOnly,
+    );
+    return CloudEndpointSettings(
+      environment: env,
+      signalingUrl: json['signalingUrl'] as String? ?? '',
+      stunUrl: json['stunUrl'] as String? ?? 'stun:stun.l.google.com:19302',
+    );
+  }
+}
 
 class TrustedHost {
   final String hostId;
@@ -88,6 +123,7 @@ class TrustStore {
   static const _identityKey = 'anyremote.client.identity.v1';
   static const _hostsKey = 'anyremote.trusted.hosts.v1';
   static const _themeKey = 'anyremote.ui.theme.v1';
+  static const _cloudKey = 'anyremote.cloud.settings.v1';
 
   final FlutterSecureStorage _storage;
 
@@ -164,5 +200,20 @@ class TrustStore {
       ThemeMode.dark => 'dark',
     };
     await _storage.write(key: _themeKey, value: val);
+  }
+
+  Future<CloudEndpointSettings> loadCloudSettings() async {
+    try {
+      final raw = await _storage.read(key: _cloudKey);
+      if (raw == null || raw.isEmpty) return const CloudEndpointSettings();
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return CloudEndpointSettings.fromJson(decoded);
+    } catch (_) {
+      return const CloudEndpointSettings();
+    }
+  }
+
+  Future<void> saveCloudSettings(CloudEndpointSettings settings) async {
+    await _storage.write(key: _cloudKey, value: jsonEncode(settings.toJson()));
   }
 }

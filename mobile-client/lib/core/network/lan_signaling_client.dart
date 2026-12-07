@@ -250,13 +250,19 @@ class LanSignalingClient {
               : const <String, dynamic>{};
           final ch = _challenge;
           if (_pairResultCompleter != null && !_pairResultCompleter!.isCompleted && ch != null) {
+            final approvedEd = pMap['ed25519Pub'] as String?;
+            final approvedX = pMap['x25519Pub'] as String?;
             _pairResultCompleter!.complete(PairingResult(
               approved: true,
               hostId: pMap['hostId'] as String? ?? ch.hostId,
               hostName: pMap['hostName'] as String? ?? ch.hostName,
               sas: pMap['sas'] as String?,
-              hostEd25519Pub: ch.hostEd25519Pub,
-              hostX25519Pub: ch.hostX25519Pub,
+              hostEd25519Pub: (approvedEd != null && approvedEd.isNotEmpty)
+                  ? fromBase64Url(approvedEd)
+                  : ch.hostEd25519Pub,
+              hostX25519Pub: (approvedX != null && approvedX.isNotEmpty)
+                  ? fromBase64Url(approvedX)
+                  : ch.hostX25519Pub,
             ));
           }
           break;

@@ -72,29 +72,70 @@ final discoveredPcsProvider = StreamProvider<List<DiscoveredPc>>((ref) async* {
   yield* svc.stream;
 });
 
-final connectivityProfileProvider = Provider<ConnectivityProfile>((ref) {
-  const envName = String.fromEnvironment('SARA_ENV', defaultValue: 'lanOnly');
-  const wssUrl = String.fromEnvironment('SARA_SIGNALING_WSS_URL', defaultValue: '');
-  const stunUrl = String.fromEnvironment('SARA_STUN_URL', defaultValue: '');
-  final stunList = stunUrl.isNotEmpty ? <String>[stunUrl] : const <String>[];
+class CloudSettingsNotifier extends Notifier<CloudEndpointSettings> {
+  static const _envDefault = String.fromEnvironment('SARA_ENV', defaultValue: 'lanOnly');
+  static const _wssDefault = String.fromEnvironment('SARA_SIGNALING_WSS_URL', defaultValue: '');
+  static const _stunDefault = String.fromEnvironment('SARA_STUN_URL', defaultValue: 'stun:stun.l.google.com:19302');
 
-  switch (envName) {
-    case 'localDev':
+  @override
+  CloudEndpointSettings build() {
+    _loadSaved();
+    final initialEnv = ConnectivityEnvironment.values.firstWhere(
+      (e) => e.name == _envDefault,
+      orElse: () => ConnectivityEnvironment.lanOnly,
+    );
+    return CloudEndpointSettings(
+      environment: initialEnv,
+      signalingUrl: _wssDefault,
+      stunUrl: _stunDefault,
+    );
+  }
+
+  Future<void> _loadSaved() async {
+    final saved = await ref.read(trustStoreProvider).loadCloudSettings();
+    if (saved.isCloudConfigured || _wssDefault.isEmpty) {
+      state = saved;
+    }
+  }
+
+  Future<void> update(CloudEndpointSettings next) async {
+    state = next;
+    await ref.read(trustStoreProvider).saveCloudSettings(next);
+  }
+}
+
+final cloudSettingsProvider = NotifierProvider<CloudSettingsNotifier, CloudEndpointSettings>(
+  CloudSettingsNotifier.new,
+);
+
+final connectivityProfileProvider = Provider<ConnectivityProfile>((ref) {
+  final cfg = ref.watch(cloudSettingsProvider);
+  final stunList = cfg.stunUrl.trim().isNotEmpty
+      ? <String>[cfg.stunUrl.trim(), 'stun:stun.cloudflare.com:3478']
+      : const <String>['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
+  final wssUrl = cfg.signalingUrl.trim();
+
+  switch (cfg.environment) {
+    case ConnectivityEnvironment.localDev:
       return ConnectivityProfile.localDev(
         wsUrl: wssUrl.isNotEmpty ? wssUrl : 'ws://127.0.0.1:8787/ws',
         stunUrls: stunList,
       );
-    case 'cloudStaging':
+    case ConnectivityEnvironment.cloudStaging:
       if (wssUrl.isNotEmpty) {
-        return ConnectivityProfile.cloudStaging(wssUrl: wssUrl, stunUrls: stunList);
+        try {
+          return ConnectivityProfile.cloudStaging(wssUrl: wssUrl, stunUrls: stunList);
+        } catch (_) {}
       }
       return ConnectivityProfile.lanOnly();
-    case 'production':
+    case ConnectivityEnvironment.production:
       if (wssUrl.isNotEmpty) {
-        return ConnectivityProfile.production(wssUrl: wssUrl, stunUrls: stunList);
+        try {
+          return ConnectivityProfile.production(wssUrl: wssUrl, stunUrls: stunList);
+        } catch (_) {}
       }
       return ConnectivityProfile.lanOnly();
-    default:
+    case ConnectivityEnvironment.lanOnly:
       return ConnectivityProfile.lanOnly();
   }
 });

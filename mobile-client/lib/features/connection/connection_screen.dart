@@ -41,10 +41,12 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
         .cast<DiscoveredPc?>()
         .firstWhere((p) => p?.hostId.toUpperCase() == host.hostId.toUpperCase(), orElse: () => null);
 
+    final connectivity = ref.read(connectivityProfileProvider);
     await ref.read(remoteSessionProvider.notifier).connect(
           identity: identity,
           host: host,
           overrideWsUrl: disc?.wsUrl,
+          connectivity: connectivity,
         );
   }
 
