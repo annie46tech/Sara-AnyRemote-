@@ -85,6 +85,8 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
     public string ActiveEncoderName => _encoder?.EncoderName ?? "Not started";
     public string ActiveCapturerName => _capturer?.BackendName ?? "Not started";
 
+    public void RequestKeyframe() => _encoder?.RequestKeyframe();
+
     public event Action<ActiveSessionInfo>? StatsUpdated;
     public event Action<string>? IceCandidateReady;
     public event Action<string, string>? ClipboardTextReceived;
@@ -377,7 +379,7 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
                     return;
                 }
 
-                if (!_isAuthenticated) return;
+                if (!_isAuthenticated || !_settings.AllowRemoteInput) return;
                 _inputInjector.ProcessMessage(msg);
             }
             catch (Exception ex)
@@ -398,6 +400,7 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
         {
             if (!_isAuthenticated) return;
             _lastClientActivityTick = Stopwatch.GetTimestamp();
+            if (!_settings.AllowRemoteInput) return;
             try
             {
                 var msg = WireCodec.Decode(data);
@@ -519,7 +522,10 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
 
             try
             {
-                var monitor = MonitorEnumerator.GetPrimaryMonitor();
+                var monitors = MonitorEnumerator.GetMonitors();
+                var monitor = (_settings.SelectedMonitorIndex >= 0 && _settings.SelectedMonitorIndex < monitors.Count)
+                    ? monitors[_settings.SelectedMonitorIndex]
+                    : MonitorEnumerator.GetPrimaryMonitor();
                 _abr = new AbrController(
                     monitor.Width,
                     monitor.Height,
@@ -543,7 +549,7 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
                     _settings.PreferredEncoderBackend);
 
                 _capturer.FrameCaptured += OnFrameCaptured;
-                _capturer.Start(captureCursor: true);
+                _capturer.Start(captureCursor: _settings.CaptureCursor);
 
                 _telemetryCts = new CancellationTokenSource();
                 _ = Task.Run(() => TelemetryLoopAsync(_telemetryCts.Token));
@@ -619,6 +625,16 @@ public sealed class RemoteDesktopSession : IAsyncDisposable
                 {
                     DiagnosticsLogger.Warning(DiagnosticsCategory.Input, "Client activity timeout while inputs held; releasing keys.");
                     _inputInjector.ReleaseAllInputs();
+                }
+
+                // Idle session auto-disconnect watchdog
+                if (_settings.IdleTimeoutMinutes > 0 &&
+                    (now - _lastClientActivityTick) > Stopwatch.Frequency * 60L * _settings.IdleTimeoutMinutes)
+                {
+                    DiagnosticsLogger.Info(DiagnosticsCategory.Connection, $"Idle timeout ({_settings.IdleTimeoutMinutes} min) reached; ending session.");
+                    _inputInjector.ReleaseAllInputs();
+                    _ = CloseInternalAsync("Idle timeout reached");
+                    break;
                 }
 
                 double elapsedSec = Math.Max(0.1, (double)(now - _lastStatsTimestamp) / Stopwatch.Frequency);

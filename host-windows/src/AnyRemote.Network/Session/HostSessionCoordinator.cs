@@ -94,6 +94,21 @@ public sealed class HostSessionCoordinator : IAsyncDisposable
     public PairingOffer GenerateQrPairingOffer()
         => _pairingManager.CreatePairingOffer(_settings.DeviceName, GetEffectiveSignalingUrl());
 
+    public void RequestActiveSessionKeyframe() => _activeSession?.RequestKeyframe();
+
+    public void ReleaseAllInputs() => _inputInjector.ReleaseAllInputs();
+
+    public async Task ReconnectSignalingAsync()
+    {
+        await _signaling.StopAsync().ConfigureAwait(false);
+        string? effectiveUrl = _settings.ResolveEffectiveSignalingUrl();
+        if (!string.IsNullOrWhiteSpace(effectiveUrl))
+        {
+            _signaling.Start(effectiveUrl);
+        }
+        SignalingStateChanged?.Invoke(_signaling.State);
+    }
+
     public async Task<bool> RevokeDeviceAsync(string deviceId)
     {
         bool revoked = _trustStore.RevokeDevice(deviceId);

@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using AnyRemote.Capture;
 using AnyRemote.Core.Config;
 using AnyRemote.Core.Diagnostics;
 using AnyRemote.Core.Security;
@@ -67,12 +69,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private BitmapImage? _qrCodeImage;
     [ObservableProperty] private string _manualPairCode = string.Empty;
     [ObservableProperty] private string _pairingCountdownText = string.Empty;
+    private string _lastPairingQrUri = string.Empty;
 
     // Settings
+    [ObservableProperty] private int _selectedMonitorOptionIndex;  // 0=Primary Display, 1..N=MonitorEnumerator index
     [ObservableProperty] private int _selectedResolutionIndex;     // 0=1080p (v1 target), 1=720p, 2=1440p (Optional), 3=4K (Optional)
     [ObservableProperty] private int _selectedFpsIndex;            // 0=60fps, 1=30fps
+    [ObservableProperty] private int _selectedBitrateIndex = 2;    // 0=4M, 1=8M, 2=10M, 3=16M, 4=25M
     [ObservableProperty] private int _selectedCodecIndex;          // 0=H264 (v1 mandatory), 1=HEVC (Optional)
     [ObservableProperty] private int _selectedBackendIndex;        // 0=Auto, 1=AMD AMF, 2=NVIDIA NVENC, 3=Intel QSV, 4=Software MFT
+    [ObservableProperty] private int _selectedConnectivityModeIndex; // 0=LanOnly, 1=LocalDev, 2=CloudStaging, 3=Production
+    [ObservableProperty] private int _selectedIdleTimeoutIndex;    // 0=Never, 1=5m, 2=15m, 3=30m
+    [ObservableProperty] private bool _captureCursor = true;
+    [ObservableProperty] private bool _allowRemoteInput = true;
     [ObservableProperty] private bool _adaptiveQuality = true;
     [ObservableProperty] private bool _allowClipboardSync;
     [ObservableProperty] private bool _requireSessionConfirmation = true;
@@ -82,7 +91,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isDarkTheme = true;
     [ObservableProperty] private string _actionFeedback = string.Empty;
     [ObservableProperty] private bool _hasActionFeedback;
+    [ObservableProperty] private string _recentLogsText = "Waiting for diagnostic events...";
 
+    public ObservableCollection<string> AvailableMonitors { get; } = [];
     public ObservableCollection<TrustedDeviceItem> PairedDevices { get; } = [];
 
     public MainViewModel(HostSessionCoordinator coordinator, Dispatcher dispatcher)
@@ -101,8 +112,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         };
 
         LoadFromSettings();
+        RefreshMonitorsList();
         RefreshPairedDevices();
         DetectHardwareEncoders();
+        RefreshLogs();
 
         _coordinator.SignalingStateChanged += OnSignalingStateChanged;
         _coordinator.ActiveSessionChanged += OnActiveSessionChanged;
@@ -117,6 +130,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         HostDeviceId = _coordinator.HostDeviceId;
         DeviceName = s.DeviceName;
         RemoteAccessEnabled = s.RemoteAccessEnabled;
+        CaptureCursor = s.CaptureCursor;
+        AllowRemoteInput = s.AllowRemoteInput;
         AdaptiveQuality = s.AdaptiveQuality;
         AllowClipboardSync = s.AllowClipboardSync;
         RequireSessionConfirmation = s.RequireSessionConfirmation;
@@ -124,6 +139,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StartWithWindows = s.StartWithWindows || StartupRegistrationService.IsRegistered();
         SignalingServerUrl = s.SignalingServerUrl;
         IsDarkTheme = ThemeManager.ResolveIsDark(s.Theme);
+
+        SelectedBitrateIndex = s.MaxBitrateKbps switch
+        {
+            <= 4_500 => 0,
+            <= 8_500 => 1,
+            <= 12_000 => 2,
+            <= 18_000 => 3,
+            _ => 4
+        };
+        SelectedConnectivityModeIndex = s.ConnectivityMode switch
+        {
+            ConnectivityEnvironment.LocalDev => 1,
+            ConnectivityEnvironment.CloudStaging => 2,
+            ConnectivityEnvironment.Production => 3,
+            _ => 0
+        };
+        SelectedIdleTimeoutIndex = s.IdleTimeoutMinutes switch
+        {
+            >= 30 => 3,
+            >= 15 => 2,
+            >= 5 => 1,
+            _ => 0
+        };
 
         SelectedResolutionIndex = s.MaxResolutionHeight switch
         {
@@ -205,11 +243,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StartupRegistrationService.SetStartWithWindows(value);
     }
 
+    partial void OnAllowRemoteInputChanged(bool value)
+    {
+        _coordinator.Settings.AllowRemoteInput = value;
+        _coordinator.Settings.Save();
+        if (!value)
+        {
+            _coordinator.ReleaseAllInputs();
+            if (HasActiveSession)
+                ShowFeedback("View-only mode enabled (input locked)");
+        }
+        else if (HasActiveSession)
+        {
+            ShowFeedback("Remote control input unlocked");
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshMonitors()
+    {
+        RefreshMonitorsList();
+        ShowFeedback($"Detected {Math.Max(1, AvailableMonitors.Count - 1)} display(s)");
+    }
+
+    private void RefreshMonitorsList()
+    {
+        AvailableMonitors.Clear();
+        AvailableMonitors.Add("Primary Display (Auto)");
+        try
+        {
+            var monitors = MonitorEnumerator.GetMonitors();
+            foreach (var m in monitors)
+            {
+                string tag = m.IsPrimary ? " · Primary" : string.Empty;
+                AvailableMonitors.Add($"Display {m.Index + 1}: {m.Width}×{m.Height}{tag}");
+            }
+            int saved = _coordinator.Settings.SelectedMonitorIndex;
+            SelectedMonitorOptionIndex = (saved >= 0 && saved < monitors.Count) ? saved + 1 : 0;
+        }
+        catch
+        {
+            SelectedMonitorOptionIndex = 0;
+        }
+    }
+
     [RelayCommand]
     private void SavePreferences()
     {
         var s = _coordinator.Settings;
         s.DeviceName = string.IsNullOrWhiteSpace(DeviceName) ? Environment.MachineName : DeviceName.Trim();
+        s.SelectedMonitorIndex = SelectedMonitorOptionIndex > 0 ? SelectedMonitorOptionIndex - 1 : -1;
         s.MaxResolutionHeight = SelectedResolutionIndex switch
         {
             3 => 2160,
@@ -218,6 +301,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _ => 1080
         };
         s.TargetFps = SelectedFpsIndex == 1 ? 30 : 60;
+        s.MaxBitrateKbps = SelectedBitrateIndex switch
+        {
+            0 => 4_000,
+            1 => 8_000,
+            3 => 16_000,
+            4 => 25_000,
+            _ => 10_000
+        };
         s.PreferredCodec = SelectedCodecIndex == 1 ? PreferredVideoCodec.Hevc : PreferredVideoCodec.H264;
         s.PreferredEncoderBackend = SelectedBackendIndex switch
         {
@@ -227,6 +318,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             4 => EncoderVendorPreference.SoftwareMft,
             _ => EncoderVendorPreference.Auto
         };
+        s.ConnectivityMode = SelectedConnectivityModeIndex switch
+        {
+            1 => ConnectivityEnvironment.LocalDev,
+            2 => ConnectivityEnvironment.CloudStaging,
+            3 => ConnectivityEnvironment.Production,
+            _ => ConnectivityEnvironment.LanOnly
+        };
+        s.IdleTimeoutMinutes = SelectedIdleTimeoutIndex switch
+        {
+            1 => 5,
+            2 => 15,
+            3 => 30,
+            _ => 0
+        };
+        s.CaptureCursor = CaptureCursor;
+        s.AllowRemoteInput = AllowRemoteInput;
         s.AdaptiveQuality = AdaptiveQuality;
         s.AllowClipboardSync = AllowClipboardSync;
         s.RequireSessionConfirmation = RequireSessionConfirmation;
@@ -234,6 +341,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         s.SignalingServerUrl = SignalingServerUrl.Trim();
         _ = Task.Run(() => s.Save());
         ShowFeedback("Settings saved");
+    }
+
+    [RelayCommand]
+    private async Task ReconnectSignalingAsync()
+    {
+        SavePreferences();
+        try
+        {
+            await _coordinator.ReconnectSignalingAsync();
+            ShowFeedback(_coordinator.Settings.ConnectivityMode == ConnectivityEnvironment.LanOnly
+                ? "LAN-Only mode active (signaling offline)"
+                : "Signaling reconnect triggered");
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback(ex.Message);
+        }
     }
 
     private void ShowFeedback(string message)
@@ -248,6 +372,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void GeneratePairingQr()
     {
         var offer = _coordinator.GenerateQrPairingOffer();
+        _lastPairingQrUri = offer.QrUri;
         ManualPairCode = $"{offer.ManualPairCode[..3]} {offer.ManualPairCode[3..]}";
         _qrExpiresAtUtc = offer.ExpiresAtUtc;
 
@@ -304,6 +429,54 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             Clipboard.SetText(HostDeviceId);
             ShowFeedback("PC ID copied");
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void CopyPairingUri()
+    {
+        if (string.IsNullOrWhiteSpace(_lastPairingQrUri)) return;
+        try
+        {
+            Clipboard.SetText(_lastPairingQrUri);
+            ShowFeedback("Pairing URI copied");
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void ForceKeyframe()
+    {
+        _coordinator.RequestActiveSessionKeyframe();
+        ShowFeedback("Video keyframe requested");
+    }
+
+    [RelayCommand]
+    private void ReleaseStuckKeys()
+    {
+        _coordinator.ReleaseAllInputs();
+        ShowFeedback("All held keys/buttons released");
+    }
+
+    [RelayCommand]
+    private void RefreshLogs()
+    {
+        string text = DiagnosticsLogger.ExportRecentText(40);
+        RecentLogsText = string.IsNullOrWhiteSpace(text) ? "No diagnostic log entries recorded yet." : text;
+    }
+
+    [RelayCommand]
+    private void OpenLogsFolder()
+    {
+        try
+        {
+            string logDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AnyRemote",
+                "logs");
+            Directory.CreateDirectory(logDir);
+            Process.Start(new ProcessStartInfo("explorer.exe", logDir) { UseShellExecute = true });
         }
         catch { }
     }
