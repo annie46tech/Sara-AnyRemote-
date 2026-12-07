@@ -64,56 +64,72 @@ public partial class App : Application
 
     private void InitializeTrayIcon()
     {
-        _trayIcon = new TaskbarIcon
+        try
         {
-            ToolTipText = $"AnyRemote ({_coordinator!.HostDeviceId})",
-            IconSource = TrayIconRenderer.CreateIcon(TrayVisualState.Ready)
-        };
+            _trayIcon = new TaskbarIcon
+            {
+                ToolTipText = $"AnyRemote ({_coordinator!.HostDeviceId})",
+                Icon = TrayIconRenderer.CreateIcon(TrayVisualState.Ready)
+            };
 
-        _trayIcon.TrayMouseDoubleClick += (_, _) => ShowMainWindow();
+            _trayIcon.TrayMouseDoubleClick += (_, _) => ShowMainWindow();
 
-        var menu = new ContextMenu();
+            var menu = new ContextMenu();
 
-        var openItem = new MenuItem { Header = "Open AnyRemote Dashboard" };
-        openItem.Click += (_, _) => ShowMainWindow();
+            var openItem = new MenuItem { Header = "Open AnyRemote Dashboard" };
+            openItem.Click += (_, _) => ShowMainWindow();
 
-        var pairItem = new MenuItem { Header = "Pair New Mobile Device..." };
-        pairItem.Click += (_, _) =>
+            var pairItem = new MenuItem { Header = "Pair New Mobile Device..." };
+            pairItem.Click += (_, _) =>
+            {
+                ShowMainWindow();
+                _mainViewModel?.GeneratePairingQrCommand.Execute(null);
+            };
+
+            var toggleItem = new MenuItem { Header = "Toggle Remote Access" };
+            toggleItem.Click += (_, _) => _mainViewModel?.ToggleRemoteAccessCommand.Execute(null);
+
+            var killItem = new MenuItem { Header = "Emergency Disconnect All" };
+            killItem.Click += async (_, _) =>
+            {
+                if (_mainViewModel is not null)
+                    await _mainViewModel.EmergencyDisconnectCommand.ExecuteAsync(null);
+            };
+
+            var exitItem = new MenuItem { Header = "Exit AnyRemote" };
+            exitItem.Click += async (_, _) => await ExitApplicationAsync();
+
+            menu.Items.Add(openItem);
+            menu.Items.Add(pairItem);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(toggleItem);
+            menu.Items.Add(killItem);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(exitItem);
+
+            _trayIcon.ContextMenu = menu;
+            _trayIcon.ForceCreate(enablesEfficiencyMode: false);
+        }
+        catch (Exception ex)
         {
-            ShowMainWindow();
-            _mainViewModel?.GeneratePairingQrCommand.Execute(null);
-        };
-
-        var toggleItem = new MenuItem { Header = "Toggle Remote Access" };
-        toggleItem.Click += (_, _) => _mainViewModel?.ToggleRemoteAccessCommand.Execute(null);
-
-        var killItem = new MenuItem { Header = "Emergency Disconnect All" };
-        killItem.Click += async (_, _) =>
-        {
-            if (_mainViewModel is not null)
-                await _mainViewModel.EmergencyDisconnectCommand.ExecuteAsync(null);
-        };
-
-        var exitItem = new MenuItem { Header = "Exit AnyRemote" };
-        exitItem.Click += async (_, _) => await ExitApplicationAsync();
-
-        menu.Items.Add(openItem);
-        menu.Items.Add(pairItem);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(toggleItem);
-        menu.Items.Add(killItem);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(exitItem);
-
-        _trayIcon.ContextMenu = menu;
-        _trayIcon.ForceCreate(enablesEfficiencyMode: false);
+            DiagnosticsLogger.Warning(DiagnosticsCategory.General, $"Tray icon initialization skipped: {ex.Message}");
+            try { _trayIcon?.Dispose(); } catch { }
+            _trayIcon = null;
+        }
     }
 
     private void UpdateTrayIconVisual(TrayVisualState state, string tooltip)
     {
         if (_trayIcon is null) return;
-        _trayIcon.ToolTipText = tooltip;
-        _trayIcon.IconSource = TrayIconRenderer.CreateIcon(state);
+        try
+        {
+            _trayIcon.ToolTipText = tooltip;
+            _trayIcon.Icon = TrayIconRenderer.CreateIcon(state);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsLogger.Warning(DiagnosticsCategory.General, $"Tray icon visual update failed: {ex.Message}");
+        }
     }
 
     private void UpdatePrivacyBanner(ActiveSessionInfo? info)

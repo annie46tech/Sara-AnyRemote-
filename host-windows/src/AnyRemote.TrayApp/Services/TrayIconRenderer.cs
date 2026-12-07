@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Media;
 
 namespace AnyRemote.TrayApp.Services;
 
@@ -12,37 +15,104 @@ public enum TrayVisualState
 
 public static class TrayIconRenderer
 {
-    public static DrawingImage CreateIcon(TrayVisualState state)
+    private static readonly ConcurrentDictionary<TrayVisualState, Icon> IconCache = new();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    public static Icon CreateIcon(TrayVisualState state)
     {
-        var group = new DrawingGroup();
+        return IconCache.GetOrAdd(state, BuildNativeIcon);
+    }
 
-        // Background rounded badge
-        Color bgColor = state switch
+    private static Icon BuildNativeIcon(TrayVisualState state)
+    {
+        if (state == TrayVisualState.Ready)
         {
-            TrayVisualState.ActiveSession => Color.FromRgb(22, 163, 74),
-            TrayVisualState.Disabled => Color.FromRgb(100, 116, 139),
-            _ => Color.FromRgb(37, 99, 235)
-        };
-
-        var bgRect = new RectangleGeometry(new Rect(2, 2, 28, 28), 7, 7);
-        group.Children.Add(new GeometryDrawing(new SolidColorBrush(bgColor), null, bgRect));
-
-        // Stylized monitor outline
-        var screenRect = new RectangleGeometry(new Rect(7, 8, 18, 12), 2, 2);
-        group.Children.Add(new GeometryDrawing(null, new Pen(Brushes.White, 2.2), screenRect));
-
-        var standLine = new LineGeometry(new Point(12, 23.5), new Point(20, 23.5));
-        group.Children.Add(new GeometryDrawing(null, new Pen(Brushes.White, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, standLine));
-
-        // Live emerald indicator dot when streaming
-        if (state == TrayVisualState.ActiveSession)
-        {
-            var dot = new EllipseGeometry(new Point(25, 7), 4.5, 4.5);
-            group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(74, 222, 128)), new Pen(Brushes.White, 1.3), dot));
+            try
+            {
+                var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/anyremote.ico"));
+                if (resource is not null)
+                {
+                    using var stream = resource.Stream;
+                    return new Icon(stream, 32, 32);
+                }
+            }
+            catch
+            {
+                // Fall back to GDI+ vector badge below
+            }
         }
 
-        var img = new DrawingImage(group);
-        img.Freeze();
-        return img;
+        using var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Color.Transparent);
+
+        Color bgStart = state switch
+        {
+            TrayVisualState.ActiveSession => Color.FromArgb(255, 16, 85, 58),
+            TrayVisualState.Disabled => Color.FromArgb(255, 51, 65, 85),
+            _ => Color.FromArgb(255, 23, 37, 84)
+        };
+        Color bgEnd = state switch
+        {
+            TrayVisualState.ActiveSession => Color.FromArgb(255, 15, 23, 42),
+            TrayVisualState.Disabled => Color.FromArgb(255, 30, 41, 59),
+            _ => Color.FromArgb(255, 9, 13, 22)
+        };
+        Color border = state switch
+        {
+            TrayVisualState.ActiveSession => Color.FromArgb(255, 34, 197, 94),
+            TrayVisualState.Disabled => Color.FromArgb(255, 148, 163, 184),
+            _ => Color.FromArgb(255, 56, 189, 248)
+        };
+
+        using (var path = CreateRoundedRect(new RectangleF(1.5f, 1.5f, 29f, 29f), 7f))
+        using (var fill = new LinearGradientBrush(new PointF(0, 0), new PointF(32, 32), bgStart, bgEnd))
+        using (var pen = new Pen(border, 1.6f))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+
+        using (var monitorPath = CreateRoundedRect(new RectangleF(6.5f, 7.5f, 17f, 11.5f), 2f))
+        using (var whitePen = new Pen(Color.White, 2.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            g.DrawPath(whitePen, monitorPath);
+            g.DrawLine(whitePen, 11.5f, 22.5f, 18.5f, 22.5f);
+        }
+
+        if (state == TrayVisualState.ActiveSession)
+        {
+            using var dotBrush = new SolidBrush(Color.FromArgb(255, 74, 222, 128));
+            using var dotPen = new Pen(Color.White, 1.3f);
+            g.FillEllipse(dotBrush, 21f, 2f, 9f, 9f);
+            g.DrawEllipse(dotPen, 21f, 2f, 9f, 9f);
+        }
+
+        IntPtr rawHicon = bmp.GetHicon();
+        try
+        {
+            using var transient = Icon.FromHandle(rawHicon);
+            return (Icon)transient.Clone();
+        }
+        finally
+        {
+            DestroyIcon(rawHicon);
+        }
+    }
+
+    private static GraphicsPath CreateRoundedRect(RectangleF bounds, float radius)
+    {
+        float d = radius * 2f;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 }
