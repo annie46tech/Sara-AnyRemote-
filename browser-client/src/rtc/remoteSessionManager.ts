@@ -38,8 +38,103 @@ export interface RtcTelemetryStats {
   lossPercent: number;
   dtlsVerified: boolean;
   isTurnRelayed: boolean;
+  icePathLabel?: string;
   isHardwareEncoded: boolean;
   connectionQuality: 'excellent' | 'good' | 'fair' | 'poor';
+}
+
+export function classifySessionError(rawMessage: string, hasTurnServer: boolean): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes('turn relay required')) return rawMessage;
+  if (lower.includes('rtcp') && lower.includes('not expose')) return rawMessage;
+  if (lower.includes('peer_offline') || lower.includes('target_unavailable') || lower.includes('offline')) {
+    return 'Host offline — Windows Host is not connected to signaling.';
+  }
+  if (lower.includes('no_trust_link') || lower.includes('not paired') || lower.includes('unpaired')) {
+    return 'Pairing required / Device not trusted — pair this browser with the Windows Host first.';
+  }
+  if (lower.includes('device_revoked') || lower.includes('revoked')) {
+    return 'Device not trusted — this browser identity or trust link was revoked.';
+  }
+  if (lower.includes('401') || lower.includes('auth') || lower.includes('unauthorized') || lower.includes('expired')) {
+    return 'Authentication failed — sign in again or verify browser identity.';
+  }
+  if (lower.includes('failed to reach') || lower.includes('signaling') || lower.includes('websocket')) {
+    return 'Server unavailable — could not reach the configured signaling endpoint.';
+  }
+  if ((lower.includes('webrtc') || lower.includes('ice')) && !hasTurnServer) {
+    return 'TURN relay required but unavailable — direct P2P/STUN could not traverse NAT and no free TURN relay is configured.';
+  }
+  return rawMessage;
+}
+
+export function resolveIcePathFromStats(stats: RTCStatsReport): {
+  rttMs: number | null;
+  isTurnRelayed: boolean;
+  icePathLabel: string;
+} {
+  let rttMs: number | null = null;
+  let selectedPairId: string | null = null;
+  let chosenLocalId: string | null = null;
+  let chosenRemoteId: string | null = null;
+
+  stats.forEach((report) => {
+    const r = report as unknown as Record<string, unknown>;
+    if (report.type === 'transport' && typeof r.selectedCandidatePairId === 'string') {
+      selectedPairId = r.selectedCandidatePairId;
+    }
+  });
+
+  const activePair = selectedPairId
+    ? (stats.get(selectedPairId) as Record<string, unknown> | undefined)
+    : undefined;
+  if (activePair) {
+    if (typeof activePair.currentRoundTripTime === 'number') {
+      rttMs = Math.round(activePair.currentRoundTripTime * 1000);
+    }
+    if (typeof activePair.localCandidateId === 'string') chosenLocalId = activePair.localCandidateId;
+    if (typeof activePair.remoteCandidateId === 'string') chosenRemoteId = activePair.remoteCandidateId;
+  }
+
+  if (!chosenLocalId && !chosenRemoteId) {
+    stats.forEach((report) => {
+      const r = report as unknown as Record<string, unknown>;
+      if (report.type === 'candidate-pair' && (r.nominated === true || r.state === 'succeeded')) {
+        if (rttMs === null && typeof r.currentRoundTripTime === 'number') {
+          rttMs = Math.round(r.currentRoundTripTime * 1000);
+        }
+        if (!chosenLocalId && typeof r.localCandidateId === 'string') {
+          chosenLocalId = r.localCandidateId;
+        }
+        if (!chosenRemoteId && typeof r.remoteCandidateId === 'string') {
+          chosenRemoteId = r.remoteCandidateId;
+        }
+      }
+    });
+  }
+
+  if (!chosenLocalId && !chosenRemoteId) {
+    return { rttMs, isTurnRelayed: false, icePathLabel: 'Negotiating' };
+  }
+
+  const localCand = chosenLocalId ? (stats.get(chosenLocalId) as Record<string, unknown> | undefined) : undefined;
+  const remoteCand = chosenRemoteId ? (stats.get(chosenRemoteId) as Record<string, unknown> | undefined) : undefined;
+  const localType = String(localCand?.candidateType ?? '');
+  const remoteType = String(remoteCand?.candidateType ?? '');
+
+  if (localType === 'relay' || remoteType === 'relay') {
+    return { rttMs, isTurnRelayed: true, icePathLabel: 'TURN Relay (relay)' };
+  }
+  if (localType === 'srflx' || remoteType === 'srflx') {
+    return { rttMs, isTurnRelayed: false, icePathLabel: 'P2P STUN (srflx)' };
+  }
+  if (localType === 'prflx' || remoteType === 'prflx') {
+    return { rttMs, isTurnRelayed: false, icePathLabel: 'Peer Reflexive (prflx)' };
+  }
+  if (localType === 'host' || remoteType === 'host') {
+    return { rttMs, isTurnRelayed: false, icePathLabel: 'Direct LAN (host)' };
+  }
+  return { rttMs, isTurnRelayed: false, icePathLabel: 'Negotiating' };
 }
 
 export interface SignalingEnvelopeWire {
@@ -108,6 +203,9 @@ export class BrowserRemoteSessionManager {
   private controlDc: RTCDataChannel | null = null;
   private mouseMoveDc: RTCDataChannel | null = null;
   private statsTimer: number | null = null;
+  private approvalHintTimer: number | null = null;
+  private negotiationTimeoutTimer: number | null = null;
+  private hasTurnServer = false;
   private sessionId = '';
   private sessionReady = false;
   private intentionallyClosed = false;
@@ -174,6 +272,10 @@ export class BrowserRemoteSessionManager {
 
     this.callbacks.onPhaseChanged('negotiating_webrtc', 'Negotiating WebRTC DTLS-SRTP channels...');
     const rtcIce = buildRtcIceServers(params.iceServers, params.fallbackStunUrls);
+    this.hasTurnServer = rtcIce.some((s) => {
+      const list = Array.isArray(s.urls) ? s.urls : [s.urls];
+      return list.some((u) => /^turns?:/i.test(u));
+    });
     const pc = new RTCPeerConnection({ iceServers: rtcIce });
     this.pc = pc;
 
@@ -209,12 +311,26 @@ export class BrowserRemoteSessionManager {
           break;
         case 'failed':
           this.releaseAllHeldInputs();
-          this.callbacks.onPhaseChanged('error', 'WebRTC connection failed. Reconnect to retry.');
+          this.callbacks.onPhaseChanged(
+            'error',
+            classifySessionError('WebRTC ICE connection failed.', this.hasTurnServer)
+          );
           break;
         case 'closed':
           this.releaseAllHeldInputs();
-          this.callbacks.onPhaseChanged('disconnected', 'Remote session closed.');
+          this.callbacks.onPhaseChanged('disconnected', 'Session terminated cleanly.');
           break;
+      }
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (this.intentionallyClosed) return;
+      if (pc.iceConnectionState === 'failed') {
+        this.releaseAllHeldInputs();
+        this.callbacks.onPhaseChanged(
+          'error',
+          classifySessionError('WebRTC ICE connection failed.', this.hasTurnServer)
+        );
       }
     };
 
@@ -229,6 +345,24 @@ export class BrowserRemoteSessionManager {
     });
 
     this.callbacks.onPhaseChanged('dtls_connecting', 'Waiting for Windows Host SDP answer...');
+    this.clearNegotiationTimers();
+    this.approvalHintTimer = window.setTimeout(() => {
+      if (!this.intentionallyClosed && !this.remoteDescSet) {
+        this.callbacks.onPhaseChanged(
+          'dtls_connecting',
+          'Host awaiting approval — confirm session on Windows Host if prompted...'
+        );
+      }
+    }, 3_500);
+    this.negotiationTimeoutTimer = window.setTimeout(() => {
+      if (!this.intentionallyClosed && !this.remoteDescSet) {
+        this.releaseAllHeldInputs();
+        this.callbacks.onPhaseChanged(
+          'error',
+          'Timed out waiting for Windows Host response. Confirm Sara Host is online and paired.'
+        );
+      }
+    }, 20_000);
     this.startStatsPoller();
   }
 
@@ -297,7 +431,8 @@ export class BrowserRemoteSessionManager {
 
           if (env.type === 'error') {
             const detail = env.payload ? (JSON.parse(env.payload) as { message?: string; code?: string }) : {};
-            const msg = detail.message ?? detail.code ?? 'Signaling rejected request.';
+            const rawMsg = detail.message ?? detail.code ?? 'Signaling rejected request.';
+            const msg = classifySessionError(`${detail.code ?? ''} ${rawMsg}`.trim(), this.hasTurnServer);
             if (!settled) {
               settled = true;
               window.clearTimeout(timer);
@@ -340,16 +475,18 @@ export class BrowserRemoteSessionManager {
     const hostEdPub = fromBase64Url(this.host.ed25519PubB64u);
 
     if (env.type === 'session_rejected' || env.type === 'session_terminate') {
+      this.clearNegotiationTimers();
       this.releaseAllHeldInputs();
       const reason = env.payload
-        ? ((JSON.parse(env.payload) as { reason?: string }).reason ?? 'Session ended by host.')
-        : 'Session ended by host.';
+        ? ((JSON.parse(env.payload) as { reason?: string }).reason ?? 'Session terminated by host.')
+        : 'Session terminated by host.';
       this.callbacks.onPhaseChanged(env.type === 'session_rejected' ? 'error' : 'disconnected', reason);
       await this.disconnect(false);
       return;
     }
 
     if (env.type === 'session_answer' && env.sealedPayload && env.signature) {
+      this.clearNegotiationTimers();
       const signed = `answer|${env.sessionId}|${env.from}|${env.sealedPayload}|${env.timestamp}`;
       if (!verifyEd25519(hostEdPub, utf8Encode(signed), fromBase64Url(env.signature))) {
         throw new Error('Host Ed25519 signature verification failed on session_answer.');
@@ -600,8 +737,20 @@ export class BrowserRemoteSessionManager {
     });
   }
 
+  private clearNegotiationTimers(): void {
+    if (this.approvalHintTimer !== null) {
+      window.clearTimeout(this.approvalHintTimer);
+      this.approvalHintTimer = null;
+    }
+    if (this.negotiationTimeoutTimer !== null) {
+      window.clearTimeout(this.negotiationTimeoutTimer);
+      this.negotiationTimeoutTimer = null;
+    }
+  }
+
   async disconnect(notifyHost = true): Promise<void> {
     this.intentionallyClosed = true;
+    this.clearNegotiationTimers();
     this.releaseAllHeldInputs();
     this.sessionReady = false;
 
@@ -732,9 +881,10 @@ export class BrowserRemoteSessionManager {
         let fps = this.lastHostTelemetry.fps;
         let width = this.lastHostTelemetry.width;
         let height = this.lastHostTelemetry.height;
-        let rttMs = this.lastHostTelemetry.rttMs;
         let bitrateKbps = this.lastHostTelemetry.bitrateKbps;
-        let isTurnRelayed = false;
+        const iceInfo = resolveIcePathFromStats(stats);
+        let rttMs = iceInfo.rttMs ?? this.lastHostTelemetry.rttMs;
+        const isTurnRelayed = iceInfo.isTurnRelayed;
 
         const now = Date.now();
         const elapsedSec = Math.max(0.5, (now - this.lastStatsAt) / 1000);
@@ -748,16 +898,6 @@ export class BrowserRemoteSessionManager {
               bitrateKbps = Math.round(((report.bytesReceived - this.lastBytes) * 8) / elapsedSec / 1000);
             }
             if (typeof report.bytesReceived === 'number') this.lastBytes = report.bytesReceived;
-          }
-          if (report.type === 'candidate-pair' && report.state === 'succeeded') {
-            if (typeof report.currentRoundTripTime === 'number') {
-              rttMs = Math.round(report.currentRoundTripTime * 1000);
-            }
-          }
-          if (report.type === 'remote-candidate' || report.type === 'local-candidate') {
-            if (report.candidateType === 'relay') {
-              isTurnRelayed = true;
-            }
           }
         });
         this.lastStatsAt = now;
@@ -780,6 +920,7 @@ export class BrowserRemoteSessionManager {
           lossPercent: this.lastHostTelemetry.lossPercent,
           dtlsVerified: this.dtlsVerified,
           isTurnRelayed,
+          icePathLabel: iceInfo.icePathLabel,
           isHardwareEncoded: this.lastHostTelemetry.isHardwareEncoded,
           connectionQuality: quality,
         });

@@ -22,7 +22,7 @@ import {
   normalizeWheelDelta,
   resolveWindowsKey,
 } from '../src/protocol/keyMap';
-import { buildRtcIceServers } from '../src/rtc/remoteSessionManager';
+import { buildRtcIceServers, classifySessionError } from '../src/rtc/remoteSessionManager';
 import { AuthProvider } from '../src/context/AuthContext';
 import { AppRoutes } from '../src/App';
 
@@ -290,5 +290,28 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
     fireEvent.mouseDown(regTab);
     fireEvent.click(regTab);
     expect(screen.getByLabelText(/Beta Invite Code/i)).toBeInTheDocument();
+  });
+
+  it('classifies connection failures clearly without leaking TURN secrets', () => {
+    expect(classifySessionError('PEER_OFFLINE Target offline', false)).toMatch(/Host offline/i);
+    expect(classifySessionError('NO_TRUST_LINK Pair first', false)).toMatch(/Pairing required/i);
+    expect(classifySessionError('WebRTC ICE connection failed.', false)).toMatch(/TURN relay required but unavailable/i);
+    expect(classifySessionError('Failed to reach signaling WebSocket endpoint.', true)).toMatch(/Server unavailable/i);
+    expect(
+      validateEndpointConfig({
+        environment: 'localDev',
+        apiBaseUrl: 'http://192.168.1.35:8787',
+        signalingWsUrl: 'ws://192.168.1.35:8787/ws',
+        fallbackStunUrls: [],
+      })
+    ).toBeNull();
+    expect(
+      validateEndpointConfig({
+        environment: 'localDev',
+        apiBaseUrl: 'http://public-untrusted.example.com:8787',
+        signalingWsUrl: 'wss://signal.example.com/ws',
+        fallbackStunUrls: [],
+      })
+    ).toMatch(/private LAN/i);
   });
 });

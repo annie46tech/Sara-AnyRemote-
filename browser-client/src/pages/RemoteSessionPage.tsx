@@ -35,6 +35,7 @@ const INITIAL_STATS: RtcTelemetryStats = {
   lossPercent: 0,
   dtlsVerified: false,
   isTurnRelayed: false,
+  icePathLabel: 'Negotiating',
   isHardwareEncoded: false,
   connectionQuality: 'good',
 };
@@ -318,10 +319,10 @@ export const RemoteSessionPage: React.FC = () => {
             <span className="text-slate-600">|</span>
             <span>{stats.bitrateKbps} kbps</span>
             <span className="text-slate-600">|</span>
-            <span className="inline-flex items-center gap-1 capitalize text-sky-300">
+            <span className="inline-flex items-center gap-1 text-sky-300">
               <Wifi className="h-3 w-3" />
-              {stats.connectionQuality}
-              {stats.isTurnRelayed ? ' (TURN)' : ''}
+              <span className="capitalize">{stats.connectionQuality}</span>
+              {stats.icePathLabel ? ` • ${stats.icePathLabel}` : stats.isTurnRelayed ? ' (TURN)' : ''}
             </span>
           </div>
 
