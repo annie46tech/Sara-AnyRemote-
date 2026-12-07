@@ -34,6 +34,10 @@ const DeleteAccountBodySchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+const AdminRevokeUserSchema = z.object({
+  reason: z.string().min(2).max(200).default('Revoked by administrator'),
+});
+
 export function registerAuthRoutes(
   app: FastifyInstance,
   config: ServerConfig,
@@ -285,4 +289,51 @@ export function registerAuthRoutes(
       revokedDevices: result.revokedDeviceIds.length,
     });
   });
+
+  app.post(
+    '/api/v1/admin/users/:userId/revoke',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      if (request.authUser!.role !== 'admin') {
+        db.recordAudit({
+          actorType: 'user',
+          actorId: request.authUser!.sub,
+          eventType: 'unauthorized_user_revoke_attempt',
+          targetId: (request.params as { userId: string }).userId,
+          outcome: 'denied',
+        });
+        return reply.code(403).send({
+          error: { code: 'FORBIDDEN', message: 'Administrator role required to revoke user accounts.' },
+        });
+      }
+
+      const { userId } = request.params as { userId: string };
+      if (userId === request.authUser!.sub) {
+        return reply.code(400).send({
+          error: { code: 'SELF_REVOKE_DISALLOWED', message: 'Administrators cannot revoke their own account via admin endpoint.' },
+        });
+      }
+
+      const parsed = AdminRevokeUserSchema.safeParse(request.body ?? {});
+      const reason = parsed.success ? parsed.data.reason : 'Revoked by administrator';
+
+      const result = db.revokeUserAccount(userId, request.authUser!.sub, reason);
+      if (!result.revoked) {
+        return reply.code(404).send({
+          error: { code: 'USER_NOT_FOUND', message: 'Active user account not found.' },
+        });
+      }
+
+      for (const deviceId of result.revokedDeviceIds) {
+        hub?.disconnectDevice(deviceId, 4003, 'Account revoked by administrator');
+      }
+
+      return reply.send({
+        ok: true,
+        userId,
+        revoked: true,
+        revokedDevices: result.revokedDeviceIds.length,
+      });
+    }
+  );
 }

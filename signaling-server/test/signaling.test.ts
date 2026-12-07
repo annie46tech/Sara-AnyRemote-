@@ -1279,4 +1279,136 @@ describe('Sara (AnyRemote) Phase 3 Signaling Server', () => {
     expect(turnEntry!.credential).toBe(expectedHmac);
     expect(issuedAt + 61 > expiryUnix).toBe(true);
   });
+
+  it('allows admin operator to revoke pilot accounts and owned devices while redacting secrets from audit logs', async () => {
+    const turnSecret = 'phase10-audit-turn-secret-must-never-leak';
+    const { ctx, httpUrl, wsUrl } = await startTestServer({
+      registrationMode: 'invite_only',
+      turnSharedSecret: turnSecret,
+    });
+    const pc = createTestDevice('PC', 'windows', 'Pilot-PC');
+
+    // Create operator admin directly in test DB and log in cleanly
+    const adminInvite = 'sara-beta-phase10-admin-seed';
+    ctx.db.createBetaInvite({
+      codeHash: sha256Hex(adminInvite),
+      invitedEmail: 'admin10@example.com',
+      roleGrant: 'user',
+      maxUses: 1,
+      expiresAtIso: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    const regAdmin = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin10@example.com',
+        password: 'AdminPassword123!',
+        displayName: 'Phase10 Admin',
+        inviteCode: adminInvite,
+      }),
+    });
+    expect(regAdmin.status).toBe(201);
+    const adminRegData = (await regAdmin.json()) as { user: { id: string } };
+    ctx.db['db'].prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(adminRegData.user.id);
+    const loginAdmin = await fetch(`${httpUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin10@example.com', password: 'AdminPassword123!' }),
+    });
+    const { accessToken: adminToken } = (await loginAdmin.json()) as { accessToken: string };
+
+    // Mint tester invite and register pilot tester
+    const inviteRes = await fetch(`${httpUrl}/api/v1/beta-invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ invitedEmail: 'pilot-revoke@example.com', roleGrant: 'tester', maxUses: 1 }),
+    });
+    expect(inviteRes.status).toBe(201);
+    const { inviteCode } = (await inviteRes.json()) as { inviteCode: string };
+
+    const regTester = await fetch(`${httpUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'pilot-revoke@example.com',
+        password: 'PilotPassword123!',
+        displayName: 'Pilot Target',
+        inviteCode,
+      }),
+    });
+    expect(regTester.status).toBe(201);
+    const testerData = (await regTester.json()) as {
+      accessToken: string;
+      refreshToken: string;
+      user: { id: string };
+    };
+
+    const devReg = await fetch(`${httpUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${testerData.accessToken}` },
+      body: JSON.stringify({
+        deviceId: pc.deviceId,
+        deviceName: pc.deviceName,
+        platform: pc.platform,
+        ed25519Pub: pc.ed25519PubB64u,
+        x25519Pub: pc.x25519PubB64u,
+        appVersion: '0.2.0-rc.1',
+      }),
+    });
+    expect(devReg.status).toBe(201);
+
+    const pcConn = await authenticateWsDevice(wsUrl, pc);
+    const closedPromise = new Promise<{ code: number }>((resolve) => {
+      pcConn.ws.once('close', (code) => resolve({ code }));
+    });
+
+    // Non-admin tester cannot invoke admin user revocation
+    const forbiddenRes = await fetch(`${httpUrl}/api/v1/admin/users/${testerData.user.id}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${testerData.accessToken}` },
+      body: JSON.stringify({ reason: 'Privilege escalation check' }),
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    // Admin revokes target tester account -> disconnects device WS (4003) & revokes sessions
+    const revokeRes = await fetch(`${httpUrl}/api/v1/admin/users/${testerData.user.id}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ reason: 'Pilot access suspended' }),
+    });
+    expect(revokeRes.status).toBe(200);
+    const revokeBody = (await revokeRes.json()) as { ok: boolean; revoked: boolean; revokedDevices: number };
+    expect(revokeBody).toMatchObject({ ok: true, revoked: true, revokedDevices: 1 });
+
+    const closed = await closedPromise;
+    expect(closed.code).toBe(4003);
+
+    // Disabled user cannot log back in or refresh token
+    const postLogin = await fetch(`${httpUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'pilot-revoke@example.com', password: 'PilotPassword123!' }),
+    });
+    expect(postLogin.status).toBe(401);
+    const postRefresh = await fetch(`${httpUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: testerData.refreshToken }),
+    });
+    expect(postRefresh.status).toBe(401);
+
+    // Audit logs remain strictly redacted (no secrets, passwords, tokens, or invite codes)
+    const auditRes = await fetch(`${httpUrl}/api/v1/audit-logs`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(auditRes.status).toBe(200);
+    const auditText = await auditRes.text();
+    expect(auditText).toContain('admin_user_revoked');
+    expect(auditText).not.toContain('PilotPassword123!');
+    expect(auditText).not.toContain('AdminPassword123!');
+    expect(auditText).not.toContain(testerData.refreshToken);
+    expect(auditText).not.toContain(inviteCode);
+    expect(auditText).not.toContain(turnSecret);
+    expect(auditText).not.toContain(ctx.config.jwtSecret);
+  });
 });

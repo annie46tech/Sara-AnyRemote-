@@ -1045,4 +1045,52 @@ export class DatabaseStore {
 
     return { deleted: true, revokedDeviceIds };
   }
+
+  revokeUserAccount(
+    targetUserId: string,
+    operatorUserId: string,
+    reason: string
+  ): { revoked: boolean; revokedDeviceIds: string[] } {
+    const target = this.findUserById(targetUserId);
+    if (!target) {
+      return { revoked: false, revokedDeviceIds: [] };
+    }
+
+    const ownedRows = this.db
+      .prepare(`SELECT device_id FROM devices WHERE owner_user_id = ? AND revoked_at IS NULL`)
+      .all(targetUserId) as Array<{ device_id: string }>;
+    const revokedDeviceIds = ownedRows.map((r) => r.device_id);
+    const now = new Date().toISOString();
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(`UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ? AND disabled_at IS NULL`)
+        .run(now, now, targetUserId);
+
+      this.db
+        .prepare(`UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
+        .run(now, targetUserId);
+
+      for (const deviceId of revokedDeviceIds) {
+        this.revokeDevice(deviceId, operatorUserId, reason);
+      }
+
+      this.recordAudit({
+        actorType: 'user',
+        actorId: operatorUserId,
+        eventType: 'admin_user_revoked',
+        targetId: targetUserId,
+        outcome: 'allowed',
+        metadata: { revokedDeviceCount: revokedDeviceIds.length },
+      });
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    return { revoked: true, revokedDeviceIds };
+  }
 }
