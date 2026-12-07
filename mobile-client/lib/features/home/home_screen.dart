@@ -35,16 +35,14 @@ class HomeScreen extends ConsumerWidget {
         titleSpacing: 20,
         title: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
-                ),
-                borderRadius: BorderRadius.circular(10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/sara_logo.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
               ),
-              child: const Icon(Icons.desktop_windows_rounded, color: Colors.white, size: 19),
             ),
             const SizedBox(width: 12),
             const Text('AnyRemote', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),

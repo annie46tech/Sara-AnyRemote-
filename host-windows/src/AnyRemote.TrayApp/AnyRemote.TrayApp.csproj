@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\anyremote.ico" />
+    <Resource Include="Assets\sara-logo.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnyRemote.Core\AnyRemote.Core.csproj" />

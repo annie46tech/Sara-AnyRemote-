@@ -28,6 +28,55 @@ public static class TrayIconRenderer
 
     private static Icon BuildNativeIcon(TrayVisualState state)
     {
+        try
+        {
+            var logoRes = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/sara-logo.png"));
+            if (logoRes is not null)
+            {
+                using var stream = logoRes.Stream;
+                using var logoImg = Image.FromStream(stream);
+                using var trayBmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                using var logoGraphics = Graphics.FromImage(trayBmp);
+                logoGraphics.SmoothingMode = SmoothingMode.AntiAlias;
+                logoGraphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                logoGraphics.Clear(Color.Transparent);
+                logoGraphics.DrawImage(logoImg, 0, 0, 32, 32);
+
+                if (state == TrayVisualState.Disabled)
+                {
+                    using var dimPath = CreateRoundedRect(new RectangleF(0f, 0f, 32f, 32f), 7f);
+                    using var dimBrush = new SolidBrush(Color.FromArgb(120, 15, 23, 42));
+                    logoGraphics.FillPath(dimBrush, dimPath);
+                }
+
+                if (state == TrayVisualState.ActiveSession || state == TrayVisualState.Disabled)
+                {
+                    Color dotColor = state == TrayVisualState.ActiveSession
+                        ? Color.FromArgb(255, 34, 197, 94)
+                        : Color.FromArgb(255, 148, 163, 184);
+                    using var dotBrush = new SolidBrush(dotColor);
+                    using var dotPen = new Pen(Color.White, 1.5f);
+                    logoGraphics.FillEllipse(dotBrush, 20f, 20f, 10f, 10f);
+                    logoGraphics.DrawEllipse(dotPen, 20f, 20f, 10f, 10f);
+                }
+
+                IntPtr logoHicon = trayBmp.GetHicon();
+                try
+                {
+                    using var transient = Icon.FromHandle(logoHicon);
+                    return (Icon)transient.Clone();
+                }
+                finally
+                {
+                    DestroyIcon(logoHicon);
+                }
+            }
+        }
+        catch
+        {
+            // Fall back to icon resource or GDI+ vector badge below
+        }
+
         if (state == TrayVisualState.Ready)
         {
             try

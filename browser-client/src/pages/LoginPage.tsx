@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
-import { KeyRound, MonitorSmartphone, ShieldCheck } from 'lucide-react';
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../api/saraApi';
 import type { BrowserEnvironment } from '../config/env';
@@ -75,10 +75,8 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center px-4 py-12">
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
-            <MonitorSmartphone className="h-5 w-5" aria-hidden="true" />
-          </span>
+        <div className="flex items-center gap-3">
+          <img src="/sara-logo.png" alt="SARA Official App Logo" className="h-10 w-10 rounded-xl shadow-sm" />
           <div>
             <h1 className="text-xl font-bold text-white">Sara Web Remote Console</h1>
             <p className="text-xs text-slate-400">AnyRemote Browser Client (v0.2.0-rc.2)</p>

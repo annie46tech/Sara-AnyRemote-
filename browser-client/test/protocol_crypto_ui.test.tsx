@@ -264,7 +264,8 @@ describe('Sara Browser Client — Crypto, Protocol & UI Security', () => {
       target: { value: 'http://evil.example/<img src=x onerror="window.__xss=1">' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Sign In to Sara/i }));
-    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
+    expect(screen.getAllByAltText(/SARA Official App Logo/i)[0]).toHaveAttribute('src', '/sara-logo.png');
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
   });
 

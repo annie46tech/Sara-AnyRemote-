@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   LogOut,
-  MonitorSmartphone,
   QrCode,
   Settings,
   ShieldCheck,
@@ -34,10 +33,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
-            <Link to="/dashboard" className="flex items-center gap-2 font-bold tracking-tight">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
-                <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
-              </span>
+            <Link to="/dashboard" className="flex items-center gap-2.5 font-bold tracking-tight">
+              <img src="/sara-logo.png" alt="SARA Official App Logo" className="h-8 w-8 rounded-lg shadow-sm" />
               <span>Sara</span>
               <span className="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
                 AnyRemote Web
